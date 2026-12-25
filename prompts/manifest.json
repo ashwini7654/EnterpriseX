@@ -1,0 +1,47 @@
+{
+  "schemaVersion": "1.0.0",
+  "artifacts": [
+    {
+      "id": "erp-copilot",
+      "version": "1.0.0",
+      "owner": "@enterprisex/ai-governance",
+      "status": "deprecated",
+      "filePath": "prompts/erp-copilot/v1.0.0.md",
+      "changeRationale": "Initial release of cross-module ERP Copilot system prompt.",
+      "modelConfig": {
+        "temperature": 0.1,
+        "maxTokens": 500,
+        "timeoutMs": 8000
+      },
+      "rollbackTarget": null
+    },
+    {
+      "id": "erp-copilot",
+      "version": "1.1.0",
+      "owner": "@enterprisex/ai-governance",
+      "status": "approved",
+      "filePath": "prompts/erp-copilot/v1.1.0.md",
+      "changeRationale": "Added explicit citation requirement, decision-support disclaimer, and strict tenant/RBAC refusal guardrails.",
+      "modelConfig": {
+        "temperature": 0.0,
+        "maxTokens": 600,
+        "timeoutMs": 8000
+      },
+      "rollbackTarget": "erp-copilot@1.0.0"
+    },
+    {
+      "id": "agent-p2p",
+      "version": "1.0.0",
+      "owner": "@enterprisex/backend-erp",
+      "status": "approved",
+      "filePath": "prompts/agent-p2p/v1.0.0.json",
+      "changeRationale": "Initial versioned P2P stateful agent graph and allowlisted tool contract.",
+      "modelConfig": {
+        "temperature": 0.0,
+        "maxTokens": 600,
+        "timeoutMs": 10000
+      },
+      "rollbackTarget": null
+    }
+  ]
+}

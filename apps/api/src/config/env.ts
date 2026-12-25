@@ -22,6 +22,10 @@ const envSchema = z.object({
     .string()
     .min(16)
     .default("dev_only_enterprisex_jwt_secret_change_in_prod"),
+  WEBHOOK_SECRET: z
+    .string()
+    .min(8)
+    .default("dev_only_enterprisex_webhook_secret"),
   AI_ENABLED: booleanFlagSchema.default(true),
   AI_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(20),
   AI_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(60000),

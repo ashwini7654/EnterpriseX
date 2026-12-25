@@ -1,0 +1,25 @@
+{
+  "id": "agent-p2p",
+  "version": "1.0.0",
+  "owner": "@enterprisex/backend-erp",
+  "maxIterations": 10,
+  "hitlGateNode": "AWAITING_APPROVAL",
+  "nodes": [
+    "LOOKUP_PO",
+    "CHECK_RECEIPT",
+    "VALIDATE_MATCH",
+    "DRAFT_JOURNAL",
+    "AWAITING_APPROVAL",
+    "EXECUTE_POSTING",
+    "SUCCESS",
+    "FAILED",
+    "ESCALATED"
+  ],
+  "allowlistedTools": [
+    { "name": "lookup_po", "mode": "read", "requiredPermission": "procurement:read" },
+    { "name": "check_receipt", "mode": "read", "requiredPermission": "procurement:read" },
+    { "name": "validate_invoice_match", "mode": "read", "requiredPermission": "invoicing:read" },
+    { "name": "draft_journal_entry", "mode": "read", "requiredPermission": "finance:read" },
+    { "name": "propose_posting", "mode": "write", "requiredPermission": "approvals:decide" }
+  ]
+}

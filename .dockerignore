@@ -1,0 +1,16 @@
+node_modules/
+.next/
+dist/
+out/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.env
+.env.local
+.env.*.local
+.git/
+coverage/
+playwright-report/
+test-results/
+*.log

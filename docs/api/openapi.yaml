@@ -1,0 +1,366 @@
+openapi: 3.1.0
+info:
+  title: EnterpriseX Core ERP API
+  version: 1.0.0
+  description: >
+    Integrated Finance, Procurement, Inventory, Sales, Workflow, and AI Copilot API
+    for EnterpriseX.
+
+servers:
+  - url: http://localhost:4000
+    description: Local Core API
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    webhookSignature:
+      type: apiKey
+      in: header
+      name: x-webhook-signature
+      description: HMAC-SHA256 hex digest of the raw JSON request body.
+
+  schemas:
+    ErrorEnvelope:
+      type: object
+      required: [success, error, requestId]
+      properties:
+        success:
+          type: boolean
+          const: false
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              enum:
+                - VALIDATION_ERROR
+                - UNAUTHORIZED
+                - FORBIDDEN
+                - APPROVAL_LIMIT_EXCEEDED
+                - SCOPE_FORBIDDEN
+                - DUPLICATE_INVOICE
+                - INVOICE_MATCH_VARIANCE
+                - RATE_LIMITED
+            message:
+              type: string
+            details:
+              type: object
+        requestId:
+          type: string
+
+paths:
+  /health:
+    get:
+      summary: Liveness check
+      responses:
+        "200":
+          description: Service is healthy
+
+  /ready:
+    get:
+      summary: Readiness check
+      responses:
+        "200":
+          description: Service is ready
+
+  /api/v1/auth/login:
+    post:
+      summary: Issue JWT access and refresh tokens for a role
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [role]
+              properties:
+                role:
+                  type: string
+                  enum: [procurement_officer, warehouse_operator, sales_user, finance_officer, department_manager, erp_admin]
+                tenantId:
+                  type: string
+                warehouses:
+                  type: array
+                  items:
+                    type: string
+      responses:
+        "200":
+          description: Session tokens issued
+
+  /api/v1/auth/refresh:
+    post:
+      summary: Rotate refresh token
+      responses:
+        "200":
+          description: Tokens rotated
+
+  /api/v1/auth/logout:
+    post:
+      summary: Revoke active access/refresh tokens
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Session revoked
+
+  /api/v1/procurement/vendors:
+    get:
+      summary: List vendors
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Paginated vendor list
+    post:
+      summary: Create vendor
+      security:
+        - bearerAuth: []
+      responses:
+        "201":
+          description: Vendor created
+
+  /api/v1/procurement/purchase-orders:
+    get:
+      summary: List purchase orders
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Paginated PO list
+    post:
+      summary: Create purchase order
+      security:
+        - bearerAuth: []
+      responses:
+        "201":
+          description: Purchase order created
+
+  /api/v1/inventory/stock-ledger:
+    get:
+      summary: Query stock ledger movements (warehouse-scoped)
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Stock movements
+        "403":
+          description: Scope forbidden
+
+  /api/v1/sales/orders:
+    get:
+      summary: List sales orders
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Sales orders
+
+  /api/v1/finance/journal-entries:
+    get:
+      summary: List journal entries
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Journal entries
+    post:
+      summary: Create balanced journal entry
+      security:
+        - bearerAuth: []
+      responses:
+        "201":
+          description: Journal entry posted
+        "400":
+          description: Validation error (unbalanced entry)
+
+  /api/v1/approvals/{id}/decision:
+    post:
+      summary: Approve or reject a pending request (enforces approval limits)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Approval resolved
+        "403":
+          description: Approval limit exceeded
+
+  /api/v1/ai/assist:
+    post:
+      summary: Contextual AI Copilot query with RBAC, redaction, and injection guard
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Grounded response with citations and promptVersion
+        "429":
+          description: Rate limit exceeded
+        "503":
+          description: AI disabled by feature flag
+
+  /api/v1/workflows/p2p:
+    post:
+      summary: Create idempotent Purchase-to-Pay workflow
+      security:
+        - bearerAuth: []
+      responses:
+        "201":
+          description: Workflow created
+
+  /api/v1/workflows/p2p/{id}/advance:
+    post:
+      summary: Advance P2P workflow through approval, receipt, 3-way match, stock & journal posting
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Workflow advanced or compensated
+
+  /api/v1/workflows/p2p/{id}/compensate:
+    post:
+      summary: Trigger compensating rollback
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Workflow compensated
+
+  /api/v1/workflows/p2p/{id}:
+    get:
+      summary: Get P2P workflow state
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Workflow details
+
+  /api/v1/agent/p2p/run:
+    post:
+      summary: Start stateful agentic P2P run (pauses at AWAITING_APPROVAL)
+      security:
+        - bearerAuth: []
+      responses:
+        "201":
+          description: Agent checkpoint created
+
+  /api/v1/agent/p2p/{id}/approve:
+    post:
+      summary: Human-in-the-loop approval to resume agentic posting
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Agent run resumed and completed
+
+  /api/v1/agent/p2p/{id}:
+    get:
+      summary: Get agent run checkpoint
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Agent checkpoint
+
+  /api/v1/integrations/email/send:
+    post:
+      summary: Send vendor email via sandbox adapter
+      security:
+        - bearerAuth: []
+      responses:
+        "201":
+          description: Email delivered
+
+  /api/v1/integrations/documents:
+    post:
+      summary: Upload ERP document metadata with MIME & path-traversal checks
+      security:
+        - bearerAuth: []
+      responses:
+        "201":
+          description: Document stored
+
+  /api/v1/integrations/webhooks/vendor:
+    post:
+      summary: Receive HMAC-SHA256 signed vendor webhook
+      security:
+        - webhookSignature: []
+      responses:
+        "202":
+          description: Webhook accepted
+        "401":
+          description: Invalid HMAC signature
+
+  /api/v1/integrations/accounting/export:
+    post:
+      summary: Export journals or chart of accounts (CSV/JSON)
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Export generated
+
+  /api/v1/integrations/accounting/import:
+    post:
+      summary: Import validated accounting journal rows (CSV/JSON)
+      security:
+        - bearerAuth: []
+      responses:
+        "201":
+          description: Journals imported
+
+  /api/v1/mcp/tools:
+    get:
+      summary: List allowlisted MCP tools and JSON schemas
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: MCP tool catalog
+
+  /api/v1/mcp/execute:
+    post:
+      summary: Execute an allowlisted MCP tool with RBAC and write-safety gates
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Tool output

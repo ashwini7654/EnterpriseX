@@ -9,6 +9,7 @@ import {
   aiAssistOutputSchema,
 } from "./ai.schema";
 import { resolvePromptTemplate } from "./prompts";
+import { metricsRegistry } from "../observability/metrics";
 import {
   LlmProvider,
   MockLlmProvider,
@@ -59,6 +60,7 @@ export class AiOrchestrator {
   }
 
   private recordMetadata(entry: AiRequestMetadata): void {
+    metricsRegistry.recordAi(entry.status, entry.status === "degraded");
     this.metadataLog.unshift(entry);
     if (this.metadataLog.length > 100) {
       this.metadataLog.length = 100;
