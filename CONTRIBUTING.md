@@ -17,3 +17,11 @@ All work must be developed on domain-driven feature branches branched from `dev`
 ## Database Migration Sequencing
 - Place SQL migrations in `infra/db/migrations/` with zero-padded 3-digit prefixes (`001_...sql`, `002_...sql`).
 - Migrations must be idempotent and never mutate previously applied migration files.
+
+## CI Quality Gates
+Every Pull Request targeting `main` must pass all 5 automated GitHub Actions gates in `.github/workflows/ci.yml`:
+1. **`api-quality`** — `typecheck:api`, `lint:api`, `test:api`, and `build:api`
+2. **`web-quality`** — `typecheck`, `lint`, `test`, and `build` for `apps/web`
+3. **`finance-service-quality`** — `pytest -v apps/finance-service/tests`
+4. **`ai-eval-gate`** — `npm run eval:prompts` (manifest, rollback targets, and deterministic evals)
+5. **`infra-validation`** — `docker compose ... config --quiet` (base + prod) and git `.env` secret guard
