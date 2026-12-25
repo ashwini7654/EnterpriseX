@@ -1,0 +1,20 @@
+{
+  "name": "enterprisex",
+  "version": "0.1.0",
+  "private": true,
+  "description": "EnterpriseX — Integrated Finance, Procurement, Inventory & Sales ERP Monorepo",
+  "workspaces": [
+    "apps/web",
+    "apps/api"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace=apps/web",
+    "build": "npm run build --workspace=apps/web",
+    "lint": "npm run lint --workspace=apps/web",
+    "typecheck": "npm run typecheck --workspace=apps/web",
+    "test": "npm run test --workspace=apps/web"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
