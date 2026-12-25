@@ -3,6 +3,7 @@ import { AppError } from "../../middleware/errorHandler";
 import { ErpRoleKey, ROLE_POLICIES } from "../auth/rbac";
 import { inventoryRepository } from "../inventory/inventory.repository";
 import { financeRepository } from "../finance/finance.repository";
+import { metricsRegistry } from "../observability/metrics";
 import { P2pWorkflowInstance } from "./types";
 
 export interface CreateP2pInput {
@@ -135,6 +136,7 @@ export class P2pWorkflowEngine {
 
     wf.state = "COMPENSATED";
     wf.error = reason;
+    metricsRegistry.recordP2pWorkflow(wf.state);
     return wf;
   }
 
@@ -245,6 +247,7 @@ export class P2pWorkflowEngine {
     if (wf.state === "JOURNAL_POSTED") {
       wf.state = "COMPLETED";
       this.recordStep(wf, "COMPLETE", "completed", "Purchase-to-Pay workflow completed");
+      metricsRegistry.recordP2pWorkflow(wf.state);
     }
 
     return wf;
