@@ -16,6 +16,8 @@ import { financeRouter } from "./modules/finance/finance.routes";
 import { approvalsRouter } from "./modules/approvals/approvals.routes";
 import { reportingRouter } from "./modules/reporting/reporting.routes";
 import { aiRouter } from "./modules/ai/ai.routes";
+import { workflowRouter } from "./modules/workflow/routes";
+import { agentRouter } from "./modules/agent/routes";
 
 export function createApp() {
   const app = express();
@@ -75,6 +77,8 @@ export function createApp() {
   app.use("/api/v1/approvals", approvalsRouter);
   app.use("/api/v1/reporting", reportingRouter);
   app.use("/api/v1/ai", aiRouter);
+  app.use("/api/v1/workflows", workflowRouter);
+  app.use("/api/v1/agent", agentRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);
