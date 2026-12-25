@@ -17,7 +17,14 @@ const envSchema = z.object({
     .enum(["development", "test", "production"])
     .default("development"),
   CORS_ORIGIN: z.string().default("http://localhost:3000"),
+  DATABASE_URL: z.string().optional().default(""),
+  JWT_SECRET: z
+    .string()
+    .min(16)
+    .default("dev_only_enterprisex_jwt_secret_change_in_prod"),
   AI_ENABLED: booleanFlagSchema.default(true),
+  AI_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(20),
+  AI_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(60000),
   LLM_PROVIDER: z.enum(["mock", "openai-compatible"]).default("mock"),
   LLM_MODEL: z.string().default("enterprisex-copilot-v1"),
   LLM_BASE_URL: z.string().url().default("https://api.openai.com/v1"),
