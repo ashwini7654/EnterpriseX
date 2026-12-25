@@ -1,0 +1,131 @@
+{
+  "info": {
+    "name": "EnterpriseX ERP API Collection",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "End-to-end collection for EnterpriseX Core API and FastAPI Finance/Analytics/Retrieval Service."
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+  },
+  "item": [
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Login (ERP Admin)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/auth/login",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"erp_admin\",\n  \"tenantId\": \"tenant-alpha\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Logout",
+          "request": { "method": "POST", "url": "{{baseUrl}}/api/v1/auth/logout" }
+        }
+      ]
+    },
+    {
+      "name": "Core ERP",
+      "item": [
+        {
+          "name": "List Vendors",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/procurement/vendors" }
+        },
+        {
+          "name": "List Purchase Orders",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/procurement/purchase-orders" }
+        },
+        {
+          "name": "List Stock Ledger",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/inventory/stock-ledger" }
+        },
+        {
+          "name": "Executive KPIs",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/reporting/kpis" }
+        }
+      ]
+    },
+    {
+      "name": "P2P Workflow",
+      "item": [
+        {
+          "name": "Create P2P Workflow",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/workflows/p2p",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idempotencyKey\": \"idem-demo-001\",\n  \"poNumber\": \"PO-2026-9901\",\n  \"vendorName\": \"Apex Precision Components\",\n  \"warehouse\": \"WH-NYC-01\",\n  \"sku\": \"SKU-1042\",\n  \"qty\": 10,\n  \"unitPrice\": 150\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Agent Orchestrator",
+      "item": [
+        {
+          "name": "Run P2P Agent",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/agent/p2p/run",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idempotencyKey\": \"idem-agent-demo-1\",\n  \"poNumber\": \"PO-2026-0841\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Integrations & MCP",
+      "item": [
+        {
+          "name": "List MCP Tools",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/mcp/tools" }
+        },
+        {
+          "name": "Execute MCP Read Tool",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/mcp/execute",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"toolName\": \"erp_get_po_status\",\n  \"arguments\": { \"poNumber\": \"PO-2026-0841\" }\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "FastAPI Finance, Analytics & Retrieval",
+      "item": [
+        {
+          "name": "Consolidated Business Analytics",
+          "request": { "method": "GET", "url": "{{financeServiceUrl}}/api/v1/analytics/consolidated" }
+        },
+        {
+          "name": "Retrieval Grounded Q&A",
+          "request": {
+            "method": "POST",
+            "url": "{{financeServiceUrl}}/api/v1/retrieval/qa",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tenant_id\": \"tenant-alpha\",\n  \"role\": \"Finance Officer\",\n  \"query\": \"Summarize PO-2026-0841\"\n}"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

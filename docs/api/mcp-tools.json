@@ -1,0 +1,86 @@
+{
+  "catalogVersion": "1.0.0",
+  "tools": [
+    {
+      "name": "erp_get_vendor",
+      "description": "Look up an approved or pending vendor by ID or code.",
+      "mode": "read",
+      "requiredScope": { "module": "procurement", "action": "read" },
+      "timeoutMs": 2000,
+      "writeSafety": null,
+      "inputSchema": {
+        "type": "object",
+        "properties": { "vendorQuery": { "type": "string", "minLength": 2 } },
+        "required": ["vendorQuery"]
+      }
+    },
+    {
+      "name": "erp_get_po_status",
+      "description": "Retrieve current status and line total of a Purchase Order.",
+      "mode": "read",
+      "requiredScope": { "module": "procurement", "action": "read" },
+      "timeoutMs": 2000,
+      "writeSafety": null,
+      "inputSchema": {
+        "type": "object",
+        "properties": { "poNumber": { "type": "string", "minLength": 3 } },
+        "required": ["poNumber"]
+      }
+    },
+    {
+      "name": "erp_check_stock",
+      "description": "Check recent stock ledger movements for a given SKU.",
+      "mode": "read",
+      "requiredScope": { "module": "inventory", "action": "read" },
+      "timeoutMs": 2000,
+      "writeSafety": null,
+      "inputSchema": {
+        "type": "object",
+        "properties": { "sku": { "type": "string", "minLength": 2 } },
+        "required": ["sku"]
+      }
+    },
+    {
+      "name": "erp_send_vendor_email",
+      "description": "Send a PO/dispatch notification email to an approved vendor.",
+      "mode": "write",
+      "requiredScope": { "module": "procurement", "action": "write" },
+      "timeoutMs": 3000,
+      "writeSafety": {
+        "requiresApprovalToken": true,
+        "requiresIdempotencyKey": true,
+        "auditLogged": true,
+        "compensatingNoteRecorded": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "to": { "type": "string", "format": "email" },
+          "subject": { "type": "string", "minLength": 2 },
+          "body": { "type": "string", "minLength": 2 }
+        },
+        "required": ["to", "subject", "body"]
+      }
+    },
+    {
+      "name": "erp_export_journals",
+      "description": "Export posted general ledger journal entries in CSV or JSON format.",
+      "mode": "write",
+      "requiredScope": { "module": "finance", "action": "read" },
+      "timeoutMs": 3000,
+      "writeSafety": {
+        "requiresApprovalToken": true,
+        "requiresIdempotencyKey": true,
+        "auditLogged": true,
+        "compensatingNoteRecorded": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "format": { "type": "string", "enum": ["json", "csv"] }
+        },
+        "required": ["format"]
+      }
+    }
+  ]
+}
