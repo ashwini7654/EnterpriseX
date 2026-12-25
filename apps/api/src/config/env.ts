@@ -1,0 +1,40 @@
+import dotenv from "dotenv";
+import { z } from "zod";
+
+dotenv.config({ path: "../../.env" });
+dotenv.config();
+
+const booleanFlagSchema = z
+  .union([z.boolean(), z.string()])
+  .transform((val) => {
+    if (typeof val === "boolean") return val;
+    return val.toLowerCase() !== "false" && val !== "0";
+  });
+
+const envSchema = z.object({
+  PORT: z.coerce.number().int().positive().default(4000),
+  NODE_ENV: z
+    .enum(["development", "test", "production"])
+    .default("development"),
+  CORS_ORIGIN: z.string().default("http://localhost:3000"),
+  AI_ENABLED: booleanFlagSchema.default(true),
+  LLM_PROVIDER: z.enum(["mock", "openai-compatible"]).default("mock"),
+  LLM_MODEL: z.string().default("enterprisex-copilot-v1"),
+  LLM_BASE_URL: z.string().url().default("https://api.openai.com/v1"),
+  LLM_API_KEY: z.string().optional().default(""),
+  LLM_TIMEOUT_MS: z.coerce.number().int().positive().default(8000),
+  LLM_MAX_TOKENS: z.coerce.number().int().positive().default(600),
+});
+
+export type EnvConfig = z.infer<typeof envSchema>;
+
+export function loadEnv(source: NodeJS.ProcessEnv = process.env): EnvConfig {
+  const parsed = envSchema.safeParse(source);
+  if (!parsed.success) {
+    const formatted = parsed.error.flatten().fieldErrors;
+    throw new Error(`Invalid environment configuration: ${JSON.stringify(formatted)}`);
+  }
+  return parsed.data;
+}
+
+export const env: EnvConfig = loadEnv();

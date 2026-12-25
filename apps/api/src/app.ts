@@ -1,0 +1,67 @@
+import express from "express";
+import cors from "cors";
+import helmet from "helmet";
+import { env } from "./config/env";
+import { requestIdMiddleware } from "./middleware/requestId";
+import { requestLoggerMiddleware } from "./middleware/logger";
+import { errorHandler, notFoundHandler } from "./middleware/errorHandler";
+import { procurementRouter } from "./modules/procurement/procurement.routes";
+import { inventoryRouter } from "./modules/inventory/inventory.routes";
+import { salesRouter } from "./modules/sales/sales.routes";
+import { invoicingRouter } from "./modules/invoicing/invoicing.routes";
+import { financeRouter } from "./modules/finance/finance.routes";
+import { approvalsRouter } from "./modules/approvals/approvals.routes";
+import { reportingRouter } from "./modules/reporting/reporting.routes";
+import { aiRouter } from "./modules/ai/ai.routes";
+
+export function createApp() {
+  const app = express();
+
+  app.use(helmet());
+  app.use(
+    cors({
+      origin: env.CORS_ORIGIN,
+      credentials: true,
+    })
+  );
+  app.use(express.json({ limit: "1mb" }));
+  app.use(requestIdMiddleware);
+  app.use(requestLoggerMiddleware);
+
+  // Health & Readiness
+  app.get("/health", (req, res) => {
+    res.json({
+      status: "ok",
+      service: "enterprisex-api",
+      timestamp: new Date().toISOString(),
+      requestId: req.requestId,
+    });
+  });
+
+  app.get("/ready", (req, res) => {
+    res.json({
+      status: "ready",
+      service: "enterprisex-api",
+      aiEnabled: env.AI_ENABLED,
+      llmProvider: env.LLM_PROVIDER,
+      requestId: req.requestId,
+    });
+  });
+
+  // Domain API v1
+  app.use("/api/v1/procurement", procurementRouter);
+  app.use("/api/v1/inventory", inventoryRouter);
+  app.use("/api/v1/sales", salesRouter);
+  app.use("/api/v1/invoicing", invoicingRouter);
+  app.use("/api/v1/finance", financeRouter);
+  app.use("/api/v1/approvals", approvalsRouter);
+  app.use("/api/v1/reporting", reportingRouter);
+  app.use("/api/v1/ai", aiRouter);
+
+  app.use(notFoundHandler);
+  app.use(errorHandler);
+
+  return app;
+}
+
+export const app = createApp();
