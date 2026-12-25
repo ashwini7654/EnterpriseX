@@ -18,6 +18,8 @@ import { reportingRouter } from "./modules/reporting/reporting.routes";
 import { aiRouter } from "./modules/ai/ai.routes";
 import { workflowRouter } from "./modules/workflow/routes";
 import { agentRouter } from "./modules/agent/routes";
+import { integrationsRouter } from "./modules/integrations/routes";
+import { mcpRouter } from "./modules/mcp/routes";
 
 export function createApp() {
   const app = express();
@@ -79,6 +81,8 @@ export function createApp() {
   app.use("/api/v1/ai", aiRouter);
   app.use("/api/v1/workflows", workflowRouter);
   app.use("/api/v1/agent", agentRouter);
+  app.use("/api/v1/integrations", integrationsRouter);
+  app.use("/api/v1/mcp", mcpRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);
