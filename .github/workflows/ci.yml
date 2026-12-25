@@ -59,6 +59,7 @@ jobs:
         with:
           node-version: "22"
       - run: npm run eval:prompts
+      - run: npm run eval:harness
 
   infra-validation:
     name: Docker Compose & Secret Guard
