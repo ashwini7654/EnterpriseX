@@ -11,9 +11,12 @@ const signupSchema = z.object({
   fullName: z.string().min(2, "Full name must be at least 2 characters").max(120),
   email: z.string().email("Enter a valid work email address"),
   password: z.string().min(8, "Password must be at least 8 characters"),
-  role: z
-    .enum(["admin", "finance", "procurement", "sales", "warehouse", "viewer"])
-    .default("viewer"),
+  role: z.preprocess(
+    (val) => (typeof val === "string" ? val.trim().toLowerCase() : val),
+    z
+      .enum(["admin", "finance", "procurement", "sales", "warehouse", "viewer"])
+      .default("viewer")
+  ),
   organizationId: z.string().uuid().optional(),
 });
 

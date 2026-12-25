@@ -73,4 +73,33 @@ describe("EnterpriseX Auth — Signup, Login, Me & Logout", () => {
       .set("Authorization", `Bearer ${token}`);
     expect(afterLogoutMe.status).toBe(401);
   });
+
+  it("normalizes role casing on signup and supports login + /auth/me", async () => {
+    const email = "ashwinikumar7688@gmail.com";
+    const password = "StrongPassword#2026";
+
+    const signupRes = await request(app).post("/api/v1/auth/signup").send({
+      fullName: "Ashwini Kumar",
+      email,
+      password,
+      role: "Finance",
+    });
+    expect(signupRes.status).toBe(201);
+    expect(signupRes.body.data.user.role).toBe("finance");
+
+    const loginRes = await request(app).post("/api/v1/auth/login").send({
+      email,
+      password,
+    });
+    expect(loginRes.status).toBe(200);
+    const token = loginRes.body.data.accessToken as string;
+
+    const meRes = await request(app)
+      .get("/api/v1/auth/me")
+      .set("Authorization", `Bearer ${token}`);
+    expect(meRes.status).toBe(200);
+    expect(meRes.body.data.user.fullName).toBe("Ashwini Kumar");
+    expect(meRes.body.data.user.email).toBe(email);
+    expect(meRes.body.data.user.role).toBe("finance");
+  });
 });

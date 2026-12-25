@@ -163,6 +163,24 @@ export function ErpProvider({
         setAccessToken(savedToken);
         setAuthenticatedUser(parsedUser);
         setRole(mapApiRoleToErpRole(parsedUser.role));
+
+        // Refresh user profile from backend /auth/me if available
+        fetch(`${API_BASE_URL}/auth/me`, {
+          credentials: "include",
+          headers: { Authorization: `Bearer ${savedToken}` },
+        })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((json) => {
+            if (json?.success && json?.data?.user) {
+              const fresh = json.data.user as AuthenticatedUser;
+              setAuthenticatedUser(fresh);
+              setRole(mapApiRoleToErpRole(fresh.role));
+              window.localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(fresh));
+            }
+          })
+          .catch(() => {
+            // Keep cached profile if API is offline
+          });
       }
     } catch {
       window.localStorage.removeItem(TOKEN_STORAGE_KEY);
@@ -254,7 +272,8 @@ export function ErpProvider({
     queryClient.clear();
     setAccessToken(null);
     setAuthenticatedUser(null);
-    router.replace("/login");
+    setRole("ERP Administrator");
+    router.replace("/");
   }, [accessToken, queryClient, router]);
 
   const [orgContext, setOrgContext] = useState<OrgContextOption>(ORG_CONTEXTS[0]);

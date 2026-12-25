@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ErpProvider } from "@/context/ErpContext";
 import { ErpRole } from "@/lib/rbac";
 import DashboardPage from "@/app/dashboard/page";
+import HomePage from "@/app/page";
 import SettingsPage from "@/app/settings/page";
 import VendorsPage from "@/app/procurement/vendors/page";
 import { TopHeader } from "@/components/shell/TopHeader";
@@ -82,5 +83,21 @@ describe("EnterpriseX ERP Frontend", () => {
     expect(screen.getByTestId("ai-offline-banner")).toBeInTheDocument();
     expect(screen.getByText("AI Copilot Offline")).toBeInTheDocument();
     expect(screen.getByText("Cash Position")).toBeInTheDocument();
+  });
+
+  it("renders public EnterpriseX overview at / with Sign in and Sign up when unauthenticated", () => {
+    const queryClient = new QueryClient();
+    render(
+      <QueryClientProvider client={queryClient}>
+        <ErpProvider initialAuthenticated={false}>
+          <TopHeader onOpenMobileMenu={() => {}} />
+          <HomePage />
+        </ErpProvider>
+      </QueryClientProvider>
+    );
+
+    expect(screen.getByText("EnterpriseX Overview")).toBeInTheDocument();
+    expect(screen.getAllByText("Sign in").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Sign up").length).toBeGreaterThan(0);
   });
 });
