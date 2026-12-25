@@ -1,0 +1,29 @@
+[
+  {
+    "tenant_id": "tenant-alpha",
+    "source_type": "purchase_order",
+    "source_id": "po-841",
+    "source_ref": "PO-2026-0841",
+    "title": "Apex Precision Components PO",
+    "content": "Purchase Order PO-2026-0841 for 120 CNC Machined Aluminum Chassis and 40 Servo Actuators totaling $29,800.00. Pending Finance Officer approval.",
+    "allowed_roles": ["Procurement Officer", "Finance Officer", "ERP Administrator"]
+  },
+  {
+    "tenant_id": "tenant-alpha",
+    "source_type": "inventory",
+    "source_id": "adj-091",
+    "source_ref": "ADJ-2026-091",
+    "title": "Cycle Count Shrinkage SKU-1042",
+    "content": "Warehouse WH-NYC-01 cycle count adjustment ADJ-2026-091 recorded -4 units of SKU-1042 (-$580.00 valuation impact).",
+    "allowed_roles": ["Warehouse Operator", "Finance Officer", "ERP Administrator"]
+  },
+  {
+    "tenant_id": "tenant-alpha",
+    "source_type": "policy",
+    "source_id": "pol-apr-02",
+    "source_ref": "POLICY-APR-02",
+    "title": "Approval Authority Matrix",
+    "content": "Department Manager approval limit is $25,000.00. Finance Officer approval limit is $50,000.00. ERP Administrator has unlimited approval authority.",
+    "allowed_roles": ["Department Manager", "Finance Officer", "ERP Administrator"]
+  }
+]

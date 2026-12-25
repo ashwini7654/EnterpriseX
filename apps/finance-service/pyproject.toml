@@ -1,0 +1,9 @@
+[project]
+name = "enterprisex-finance-service"
+version = "0.1.0"
+description = "EnterpriseX Finance Processing & AI Data Pipeline Service"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
