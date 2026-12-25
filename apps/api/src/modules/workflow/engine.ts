@@ -1,6 +1,7 @@
 import { randomUUID } from "crypto";
 import { AppError } from "../../middleware/errorHandler";
 import { ErpRoleKey, ROLE_POLICIES } from "../auth/rbac";
+import { securityAuditService } from "../auth/audit.service";
 import { inventoryRepository } from "../inventory/inventory.repository";
 import { financeRepository } from "../finance/finance.repository";
 import { metricsRegistry } from "../observability/metrics";
@@ -152,6 +153,16 @@ export class P2pWorkflowEngine {
       const limit = policy ? policy.approvalLimit : 0;
       if (limit !== null && wf.totalAmount > limit) {
         wf.state = "ESCALATED";
+        securityAuditService.record({
+          requestId: wf.id,
+          actorId: opts.role,
+          actorRole: opts.role,
+          tenantId: wf.tenantId,
+          eventType: "APPROVAL_DECISION",
+          resource: wf.poNumber,
+          outcome: "403_LIMIT_EXCEEDED",
+          reason: `Amount ${wf.totalAmount} exceeds ${opts.role} limit (${limit})`,
+        });
         this.recordStep(
           wf,
           "APPROVAL",

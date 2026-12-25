@@ -2,6 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
+import { useQuery } from "@tanstack/react-query";
 import {
   DollarSign,
   ShoppingCart,
@@ -22,9 +23,25 @@ import {
 } from "@/lib/utils";
 import { REVENUE_VS_SPEND_SERIES } from "@/lib/mock-data";
 
+const API_BASE_URL =
+  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000/api/v1";
+
+interface ReportingKpisResponse {
+  cashPosition: number;
+  openPoTotal: number;
+  openPoCount: number;
+  inventoryValue: number;
+  warehouseCount: number;
+  arOutstanding: number;
+  apBalance: number;
+  pendingApprovals: number;
+}
+
 export default function DashboardPage() {
   const {
     role,
+    authenticatedUser,
+    accessToken,
     orgContext,
     purchaseOrders,
     warehouses,
@@ -35,16 +52,36 @@ export default function DashboardPage() {
     setCopilotOpen,
   } = useErp();
 
-  const openPoTotal = purchaseOrders
-    .filter((p) => p.status !== "Cancelled" && p.status !== "Paid")
-    .reduce((sum, p) => sum + p.totalAmount, 0);
+  const { data: liveKpis, isLoading: kpisLoading } = useQuery<ReportingKpisResponse | null>({
+    queryKey: ["reporting-kpis", authenticatedUser?.id, role],
+    enabled: Boolean(accessToken && accessToken !== "test-session-token"),
+    retry: false,
+    queryFn: async () => {
+      const res = await fetch(`${API_BASE_URL}/reporting/kpis`, {
+        credentials: "include",
+        headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined,
+      });
+      if (!res.ok) return null;
+      const json = await res.json();
+      return json?.data ?? null;
+    },
+  });
 
-  const inventoryTotal = warehouses.reduce((sum, w) => sum + w.totalValue, 0);
+  const openPoTotal =
+    liveKpis?.openPoTotal ??
+    purchaseOrders
+      .filter((p) => p.status !== "Cancelled" && p.status !== "Paid")
+      .reduce((sum, p) => sum + p.totalAmount, 0);
 
-  const arOutstanding = invoices.reduce(
-    (sum, inv) => sum + (inv.amount - inv.paidAmount),
-    0
-  );
+  const inventoryTotal =
+    liveKpis?.inventoryValue ??
+    warehouses.reduce((sum, w) => sum + w.totalValue, 0);
+
+  const arOutstanding =
+    liveKpis?.arOutstanding ??
+    invoices.reduce((sum, inv) => sum + (inv.amount - inv.paidAmount), 0);
+
+  const cashPosition = liveKpis?.cashPosition ?? 2840000;
 
   const pendingApprovals = approvals.filter(
     (a) => a.status === "Pending Approval"
@@ -57,7 +94,7 @@ export default function DashboardPage() {
   const kpis = [
     {
       label: "Cash Position",
-      value: "$2.84M",
+      value: formatCompactCurrency(cashPosition),
       delta: "+6.4% vs last mo",
       icon: DollarSign,
       accent: "bg-indigo-50 text-indigo-600",
@@ -65,27 +102,27 @@ export default function DashboardPage() {
     {
       label: "Open Purchase Orders",
       value: formatCompactCurrency(openPoTotal),
-      delta: `${purchaseOrders.filter((p) => p.status === "Pending Approval").length} pending approval`,
+      delta: `${liveKpis?.openPoCount ?? purchaseOrders.filter((p) => p.status === "Pending Approval").length} active`,
       icon: ShoppingCart,
       accent: "bg-sky-50 text-sky-600",
     },
     {
       label: "Inventory Valuation",
       value: formatCompactCurrency(inventoryTotal),
-      delta: `${warehouses.length} active hubs`,
+      delta: `${liveKpis?.warehouseCount ?? warehouses.length} active hubs`,
       icon: Boxes,
       accent: "bg-emerald-50 text-emerald-600",
     },
     {
       label: "AR / AP Aging",
       value: formatCompactCurrency(arOutstanding),
-      delta: "AP: $642.4K (Net 30)",
+      delta: `AP: ${formatCompactCurrency(liveKpis?.apBalance ?? 642400)} (Net 30)`,
       icon: Clock,
       accent: "bg-amber-50 text-amber-600",
     },
     {
       label: "Pending Approvals",
-      value: String(pendingApprovals.length),
+      value: String(liveKpis?.pendingApprovals ?? pendingApprovals.length),
       delta: "Action required",
       icon: CheckSquare,
       accent: "bg-rose-50 text-rose-600",
@@ -101,8 +138,11 @@ export default function DashboardPage() {
             Executive Overview
           </h1>
           <p className="text-xs text-slate-500">
-            {orgContext.org} • {orgContext.branch} • Active Role:{" "}
-            <span className="font-semibold text-slate-700">{role}</span>
+            {orgContext.org} • {orgContext.branch} • Signed in as{" "}
+            <span className="font-semibold text-slate-700">
+              {authenticatedUser?.fullName ?? role}
+            </span>{" "}
+            ({role})
           </p>
         </div>
 
@@ -149,9 +189,13 @@ export default function DashboardPage() {
                   <Icon className="h-4 w-4" />
                 </div>
               </div>
-              <div className="mt-2 text-2xl font-bold tracking-tight text-slate-900">
-                {kpi.value}
-              </div>
+              {kpisLoading ? (
+                <div className="mt-2 h-7 w-24 animate-pulse rounded bg-slate-200" />
+              ) : (
+                <div className="mt-2 text-2xl font-bold tracking-tight text-slate-900">
+                  {kpi.value}
+                </div>
+              )}
               <p className="mt-1 text-[11px] font-medium text-slate-500">
                 {kpi.delta}
               </p>
@@ -162,7 +206,6 @@ export default function DashboardPage() {
 
       {/* Main Grid: Revenue vs Spend Chart + Approval Queue Preview */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        {/* Revenue vs Procurement Spend Chart */}
         <section className="lg:col-span-2 rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
           <div className="flex items-center justify-between mb-6">
             <div>
@@ -216,7 +259,6 @@ export default function DashboardPage() {
           </div>
         </section>
 
-        {/* Approval Queue Preview */}
         <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs flex flex-col">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-sm font-semibold text-slate-900">
@@ -300,7 +342,6 @@ export default function DashboardPage() {
           </div>
         </section>
 
-        {/* Quick Shortcuts */}
         <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
           <h2 className="text-sm font-semibold text-slate-900 mb-3">
             Quick Module Shortcuts

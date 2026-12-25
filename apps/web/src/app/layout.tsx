@@ -4,9 +4,7 @@ import { Providers } from "@/components/Providers";
 import { AppShell } from "@/components/shell/AppShell";
 
 export const metadata: Metadata = {
-  title: "EnterpriseX ERP — Finance, Procurement, Inventory & Sales",
-  description:
-    "Integrated enterprise resource planning platform with role-based governance and AI-assisted copilot.",
+  title: "EnterpriseX",
 };
 
 export default function RootLayout({

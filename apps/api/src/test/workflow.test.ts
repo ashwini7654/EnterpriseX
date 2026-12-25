@@ -4,21 +4,15 @@ import { app } from "../app";
 import { inventoryRepository } from "../modules/inventory/inventory.repository";
 import { AgentWorkflowOrchestrator } from "../modules/agent/orchestrator";
 import { executeAgentTool } from "../modules/agent/tools";
+import { registerAndLogin } from "./auth-helper";
 
 describe("Cross-Module P2P Workflow Engine & Stateful Agent Orchestrator", () => {
   let adminToken = "";
   let salesToken = "";
 
   beforeAll(async () => {
-    const adminRes = await request(app)
-      .post("/api/v1/auth/login")
-      .send({ role: "erp_admin", tenantId: "tenant-alpha" });
-    adminToken = adminRes.body.data.accessToken;
-
-    const salesRes = await request(app)
-      .post("/api/v1/auth/login")
-      .send({ role: "sales_user", tenantId: "tenant-alpha" });
-    salesToken = salesRes.body.data.accessToken;
+    adminToken = await registerAndLogin("admin");
+    salesToken = await registerAndLogin("sales");
   });
 
   it("completes happy-path P2P through approval, receipt, 3-way match, stock posting, and journal posting", async () => {

@@ -65,6 +65,16 @@ export function errorHandler(
   }
 
   const isProd = env.NODE_ENV === "production";
+  if (env.NODE_ENV !== "test") {
+    console.error(
+      JSON.stringify({
+        level: "error",
+        requestId: req.requestId,
+        path: req.originalUrl,
+        message: err instanceof Error ? err.message : String(err),
+      })
+    );
+  }
   const message =
     !isProd && err instanceof Error
       ? err.message

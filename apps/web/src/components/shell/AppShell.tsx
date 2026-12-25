@@ -12,8 +12,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  // Login page renders standalone without ERP shell chrome
-  if (pathname === "/login") {
+  const isAuthPage = pathname === "/login" || pathname === "/signup";
+
+  if (isAuthPage) {
     return <>{children}</>;
   }
 

@@ -1,34 +1,32 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { z } from "zod";
-import { Layers, Lock, Mail, ArrowRight, ShieldCheck } from "lucide-react";
+import { Layers, Lock, Mail, ArrowRight, AlertCircle, Eye, EyeOff } from "lucide-react";
 import { useErp } from "@/context/ErpContext";
-import { ALL_ROLES, ErpRole, ROLE_DEFINITIONS } from "@/lib/rbac";
 
 const loginSchema = z.object({
-  email: z.string().email("Enter a valid enterprise email address."),
-  password: z.string().min(6, "Password must be at least 6 characters."),
+  email: z.string().email("Enter a valid email address."),
+  password: z.string().min(1, "Password is required."),
 });
 
 export default function LoginPage() {
   const router = useRouter();
-  const { role, setRole } = useErp();
+  const { loginWithCredentials } = useErp();
 
-  const [selectedRole, setSelectedRole] = useState<ErpRole>(role);
-  const [email, setEmail] = useState(ROLE_DEFINITIONS[role].userEmail);
-  const [password, setPassword] = useState("EnterpriseX#2026");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [apiError, setApiError] = useState<string | null>(null);
   const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
 
-  const handleRolePick = (nextRole: ErpRole) => {
-    setSelectedRole(nextRole);
-    setEmail(ROLE_DEFINITIONS[nextRole].userEmail);
-    setErrors({});
-  };
-
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setApiError(null);
+
     const parsed = loginSchema.safeParse({ email, password });
     if (!parsed.success) {
       const fieldErrors = parsed.error.flatten().fieldErrors;
@@ -38,8 +36,19 @@ export default function LoginPage() {
       });
       return;
     }
-    setRole(selectedRole);
-    router.push("/dashboard");
+
+    setErrors({});
+    setSubmitting(true);
+    try {
+      await loginWithCredentials(parsed.data.email, parsed.data.password);
+      router.replace("/dashboard");
+    } catch (err) {
+      setApiError(
+        err instanceof Error ? err.message : "Unable to sign in. Please try again."
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -49,44 +58,22 @@ export default function LoginPage() {
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-md shadow-indigo-500/30">
             <Layers className="h-5 w-5" />
           </div>
-          <div>
-            <h1 className="text-lg font-bold tracking-tight text-slate-900">
-              EnterpriseX ERP
-            </h1>
-            <p className="text-xs text-slate-500">
-              Integrated Finance, Procurement, Inventory & Sales
-            </p>
-          </div>
+          <h1 className="text-xl font-bold tracking-tight text-slate-900">
+            EnterpriseX
+          </h1>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-          <div>
-            <label
-              htmlFor="login-role"
-              className="block text-xs font-semibold text-slate-700 mb-1"
-            >
-              Demo Persona / RBAC Role
-            </label>
-            <div className="relative">
-              <ShieldCheck className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-indigo-600" />
-              <select
-                id="login-role"
-                value={selectedRole}
-                onChange={(e) => handleRolePick(e.target.value as ErpRole)}
-                className="w-full rounded-lg border border-slate-300 bg-slate-50 pl-9 pr-3 py-2 text-xs font-medium text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none"
-              >
-                {ALL_ROLES.map((r) => (
-                  <option key={r} value={r}>
-                    {r} — {ROLE_DEFINITIONS[r].userName}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <p className="mt-1 text-[11px] text-slate-500">
-              {ROLE_DEFINITIONS[selectedRole].description}
-            </p>
+        {apiError && (
+          <div
+            role="alert"
+            className="mb-4 flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs text-rose-700"
+          >
+            <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+            <span>{apiError}</span>
           </div>
+        )}
 
+        <form onSubmit={handleSubmit} className="space-y-4" noValidate>
           <div>
             <label
               htmlFor="login-email"
@@ -99,8 +86,10 @@ export default function LoginPage() {
               <input
                 id="login-email"
                 type="email"
+                autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
+                placeholder="name@company.com"
                 className="w-full rounded-lg border border-slate-300 pl-9 pr-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
               />
             </div>
@@ -120,11 +109,21 @@ export default function LoginPage() {
               <Lock className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
               <input
                 id="login-password"
-                type="password"
+                type={showPassword ? "text" : "password"}
+                autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 pl-9 pr-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+                placeholder="Enter your password"
+                className="w-full rounded-lg border border-slate-300 pl-9 pr-10 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
               />
+              <button
+                type="button"
+                onClick={() => setShowPassword((v) => !v)}
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                className="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-600"
+              >
+                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
             </div>
             {errors.password && (
               <p className="mt-1 text-xs text-rose-600">{errors.password}</p>
@@ -133,12 +132,23 @@ export default function LoginPage() {
 
           <button
             type="submit"
-            className="flex w-full items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 transition-colors"
+            disabled={submitting}
+            className="flex w-full items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 transition-colors disabled:opacity-60"
           >
-            Sign in to EnterpriseX
+            {submitting ? "Signing in..." : "Sign in"}
             <ArrowRight className="h-4 w-4" />
           </button>
         </form>
+
+        <div className="mt-6 border-t border-slate-100 pt-4 text-center text-xs text-slate-600">
+          Don&apos;t have an account?{" "}
+          <Link
+            href="/signup"
+            className="font-semibold text-indigo-600 hover:text-indigo-700"
+          >
+            Sign up
+          </Link>
+        </div>
       </div>
     </div>
   );

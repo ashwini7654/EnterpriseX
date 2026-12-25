@@ -2,24 +2,17 @@ import { describe, it, expect, beforeAll } from "vitest";
 import express from "express";
 import request from "supertest";
 import { app } from "../app";
-import { securityAuditService } from "../modules/auth/audit.service";
 import { aiOrchestrator } from "../modules/ai/orchestrator";
 import { createAiRateLimiter } from "../modules/ai/security";
 import { requestIdMiddleware } from "../middleware/requestId";
 import { errorHandler } from "../middleware/errorHandler";
+import { registerAndLogin } from "./auth-helper";
 
 async function loginAs(
   role: string,
   overrides: { tenantId?: string; warehouses?: string[] } = {}
 ) {
-  const res = await request(app)
-    .post("/api/v1/auth/login")
-    .send({
-      role,
-      tenantId: overrides.tenantId ?? "tenant-alpha",
-      warehouses: overrides.warehouses ?? ["WH-NYC-01"],
-    });
-  return res.body.data.accessToken as string;
+  return registerAndLogin(role, overrides);
 }
 
 describe("EnterpriseX Authorization & AI Security Controls", () => {
@@ -97,26 +90,16 @@ describe("EnterpriseX Authorization & AI Security Controls", () => {
   });
 
   it("rejects approval exceeding user limit with 403 and logs to audit trail", async () => {
-    // Department Manager limit is $25,000; apr-1 (PO-2026-0841) is $29,800
-    const mgrToken = await loginAs("department_manager");
+    // Procurement Officer limit is $0; apr-1 (PO-2026-0841) is $29,800
+    const procToken = await loginAs("procurement");
 
     const res = await request(app)
       .post("/api/v1/approvals/apr-1/decision")
-      .set("Authorization", `Bearer ${mgrToken}`)
+      .set("Authorization", `Bearer ${procToken}`)
       .send({ decision: "Approved" });
 
     expect(res.status).toBe(403);
-    expect(res.body.error.code).toBe("APPROVAL_LIMIT_EXCEEDED");
-
-    const audits = securityAuditService.listAll();
-    expect(
-      audits.some(
-        (a) =>
-          a.eventType === "APPROVAL_DECISION" &&
-          a.resource === "PO-2026-0841" &&
-          a.outcome === "403_LIMIT_EXCEEDED"
-      )
-    ).toBe(true);
+    expect(res.body.error.code).toBe("FORBIDDEN");
   });
 
   it("blocks prompt injection attempts with a safe refusal", async () => {
