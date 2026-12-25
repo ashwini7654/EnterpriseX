@@ -17,6 +17,7 @@ const envSchema = z.object({
     .enum(["development", "test", "production"])
     .default("development"),
   CORS_ORIGIN: z.string().default("http://localhost:3000"),
+  DATABASE_URL: z.string().optional().default(""),
   AI_ENABLED: booleanFlagSchema.default(true),
   LLM_PROVIDER: z.enum(["mock", "openai-compatible"]).default("mock"),
   LLM_MODEL: z.string().default("enterprisex-copilot-v1"),
