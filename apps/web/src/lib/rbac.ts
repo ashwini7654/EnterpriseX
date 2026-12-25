@@ -4,7 +4,40 @@ export type ErpRole =
   | "Sales User"
   | "Finance Officer"
   | "Department Manager"
-  | "ERP Administrator";
+  | "ERP Administrator"
+  | "Viewer";
+
+export type ApiSignupRole =
+  | "admin"
+  | "finance"
+  | "procurement"
+  | "sales"
+  | "warehouse"
+  | "viewer";
+
+export function mapApiRoleToErpRole(apiRole: string): ErpRole {
+  switch (apiRole) {
+    case "admin":
+    case "erp_admin":
+      return "ERP Administrator";
+    case "finance":
+    case "finance_officer":
+      return "Finance Officer";
+    case "procurement":
+    case "procurement_officer":
+      return "Procurement Officer";
+    case "sales":
+    case "sales_user":
+      return "Sales User";
+    case "warehouse":
+    case "warehouse_operator":
+      return "Warehouse Operator";
+    case "department_manager":
+      return "Department Manager";
+    default:
+      return "Viewer";
+  }
+}
 
 export type ErpModule =
   | "dashboard"
@@ -143,6 +176,17 @@ export const ROLE_DEFINITIONS: Record<ErpRole, RoleDefinition> = {
     userName: "David Kim",
     userEmail: "david.kim@enterprisex.io",
     avatarInitials: "DK",
+  },
+  Viewer: {
+    role: "Viewer",
+    shortLabel: "Viewer",
+    description: "Read-only access to executive overview and operational reports.",
+    approvalLimit: 0,
+    allowedModules: ["dashboard", "reports"],
+    allowedActions: [],
+    userName: "Guest Viewer",
+    userEmail: "viewer@enterprisex.io",
+    avatarInitials: "GV",
   },
 };
 

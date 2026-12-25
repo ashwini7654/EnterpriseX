@@ -30,6 +30,7 @@ describe("Database Migrations, Transactions & pgvector Retrieval", () => {
         "002_finance_and_ledger.sql",
         "003_procurement_inventory_sales.sql",
         "004_ai_pgvector_retrieval.sql",
+        "005_users_auth_roles.sql",
       ]);
 
       const dir = getMigrationsDir();

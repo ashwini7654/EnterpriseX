@@ -14,13 +14,15 @@ function renderWithErp(ui: React.ReactNode, initialRole: ErpRole = "ERP Administ
   const queryClient = new QueryClient();
   return render(
     <QueryClientProvider client={queryClient}>
-      <ErpProvider initialRole={initialRole}>{ui}</ErpProvider>
+      <ErpProvider initialRole={initialRole} initialAuthenticated={true}>
+        {ui}
+      </ErpProvider>
     </QueryClientProvider>
   );
 }
 
 describe("EnterpriseX ERP Frontend", () => {
-  it("renders Executive Dashboard KPIs and cross-module sections (Main Success Path)", () => {
+  it("renders Executive Dashboard KPIs and authenticated role badge (Main Success Path)", () => {
     renderWithErp(
       <>
         <TopHeader onOpenMobileMenu={() => {}} />
@@ -33,7 +35,9 @@ describe("EnterpriseX ERP Frontend", () => {
     expect(screen.getByText("Open Purchase Orders")).toBeInTheDocument();
     expect(screen.getByText("Inventory Valuation")).toBeInTheDocument();
     expect(screen.getByText("Revenue vs. Procurement Spend")).toBeInTheDocument();
-    expect(screen.getByLabelText("Role Switcher")).toBeInTheDocument();
+    expect(screen.getByTestId("active-role-badge")).toHaveTextContent(
+      "ERP Administrator"
+    );
   });
 
   it("enforces role/permission boundary for non-admin roles", () => {
@@ -47,11 +51,9 @@ describe("EnterpriseX ERP Frontend", () => {
   it("displays Zod inline validation errors on invalid Vendor form submission", () => {
     renderWithErp(<VendorsPage />, "Procurement Officer");
 
-    // Open New Vendor modal
     fireEvent.click(screen.getByRole("button", { name: /New Vendor/i }));
     expect(screen.getByRole("dialog", { name: /Create Vendor/i })).toBeInTheDocument();
 
-    // Submit empty form
     fireEvent.click(screen.getByRole("button", { name: /Submit Vendor/i }));
 
     expect(
@@ -71,15 +73,12 @@ describe("EnterpriseX ERP Frontend", () => {
       </>
     );
 
-    // Open AI Copilot
     fireEvent.click(screen.getByLabelText("Toggle AI Copilot"));
     expect(screen.getByTestId("ai-copilot-drawer")).toBeInTheDocument();
 
-    // Disable AI Provider via feature flag toggle
     const aiToggle = screen.getByLabelText("AI Provider Enabled");
     fireEvent.click(aiToggle);
 
-    // Offline banner renders, while Dashboard KPIs remain intact
     expect(screen.getByTestId("ai-offline-banner")).toBeInTheDocument();
     expect(screen.getByText("AI Copilot Offline")).toBeInTheDocument();
     expect(screen.getByText("Cash Position")).toBeInTheDocument();

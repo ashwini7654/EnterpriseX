@@ -3,15 +3,13 @@ import request from "supertest";
 import { app } from "../app";
 import { AiOrchestrator } from "../modules/ai/orchestrator";
 import { LlmProvider } from "../modules/ai/provider";
+import { registerAndLogin } from "./auth-helper";
 
 describe("EnterpriseX Core API", () => {
   let adminToken = "";
 
   beforeAll(async () => {
-    const loginRes = await request(app)
-      .post("/api/v1/auth/login")
-      .send({ role: "erp_admin", tenantId: "tenant-alpha" });
-    adminToken = loginRes.body.data.accessToken;
+    adminToken = await registerAndLogin("admin");
   });
 
   describe("Health, Readiness & Correlation ID", () => {

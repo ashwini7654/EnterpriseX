@@ -17,18 +17,27 @@ declare global {
   }
 }
 
+function extractToken(req: Request): string | null {
+  const authHeader = req.header("authorization");
+  if (authHeader && authHeader.startsWith("Bearer ")) {
+    return authHeader.slice(7).trim();
+  }
+  const cookieHeader = req.header("cookie") ?? "";
+  const match = cookieHeader.match(/(?:^|;\s*)enterprisex_token=([^;]+)/);
+  return match ? decodeURIComponent(match[1]) : null;
+}
+
 export function requireAuth(
   req: Request,
   _res: Response,
   next: NextFunction
 ): void {
-  const authHeader = req.header("authorization");
-  if (!authHeader || !authHeader.startsWith("Bearer ")) {
-    next(new AppError(401, "UNAUTHORIZED", "Missing or invalid Bearer token"));
+  const token = extractToken(req);
+  if (!token) {
+    next(new AppError(401, "UNAUTHORIZED", "Missing or invalid authentication token"));
     return;
   }
 
-  const token = authHeader.slice(7).trim();
   try {
     const claims = verifyJwt(token);
     if (tokenStore.isAccessTokenRevoked(claims.jti)) {
@@ -82,7 +91,7 @@ export function requireWarehouseScope() {
       next(new AppError(401, "UNAUTHORIZED", "Authentication required"));
       return;
     }
-    if (user.role === "erp_admin") {
+    if (user.role === "erp_admin" || user.role === "admin") {
       next();
       return;
     }

@@ -1,10 +1,19 @@
+export type SignupRole =
+  | "admin"
+  | "finance"
+  | "procurement"
+  | "sales"
+  | "warehouse"
+  | "viewer";
+
 export type ErpRoleKey =
   | "procurement_officer"
   | "warehouse_operator"
   | "sales_user"
   | "finance_officer"
   | "department_manager"
-  | "erp_admin";
+  | "erp_admin"
+  | SignupRole;
 
 export interface RolePolicy {
   key: ErpRoleKey;
@@ -14,86 +23,116 @@ export interface RolePolicy {
   aiAllowedSources: string[];
 }
 
+const ADMIN_POLICY: RolePolicy = {
+  key: "erp_admin",
+  displayName: "ERP Administrator",
+  approvalLimit: null,
+  permissions: [
+    "procurement:read",
+    "procurement:write",
+    "inventory:read",
+    "inventory:write",
+    "sales:read",
+    "sales:write",
+    "invoicing:read",
+    "invoicing:write",
+    "finance:read",
+    "finance:write",
+    "approvals:read",
+    "approvals:decide",
+    "reporting:read",
+    "ai:assist",
+  ],
+  aiAllowedSources: ["purchase_order", "vendor", "inventory", "invoice", "journal_entry", "policy"],
+};
+
+const PROCUREMENT_POLICY: RolePolicy = {
+  key: "procurement_officer",
+  displayName: "Procurement Officer",
+  approvalLimit: 0,
+  permissions: [
+    "procurement:read",
+    "procurement:write",
+    "inventory:read",
+    "reporting:read",
+    "ai:assist",
+  ],
+  aiAllowedSources: ["purchase_order", "vendor", "inventory"],
+};
+
+const WAREHOUSE_POLICY: RolePolicy = {
+  key: "warehouse_operator",
+  displayName: "Warehouse Operator",
+  approvalLimit: 0,
+  permissions: [
+    "inventory:read",
+    "inventory:write",
+    "procurement:read",
+    "ai:assist",
+  ],
+  aiAllowedSources: ["inventory", "purchase_order"],
+};
+
+const SALES_POLICY: RolePolicy = {
+  key: "sales_user",
+  displayName: "Sales User",
+  approvalLimit: 0,
+  permissions: [
+    "sales:read",
+    "sales:write",
+    "invoicing:read",
+    "invoicing:write",
+    "inventory:read",
+    "reporting:read",
+    "ai:assist",
+  ],
+  aiAllowedSources: ["sales_order", "invoice", "inventory"],
+};
+
+const FINANCE_POLICY: RolePolicy = {
+  key: "finance_officer",
+  displayName: "Finance Officer",
+  approvalLimit: 50000,
+  permissions: [
+    "finance:read",
+    "finance:write",
+    "invoicing:read",
+    "invoicing:write",
+    "procurement:read",
+    "approvals:read",
+    "approvals:decide",
+    "reporting:read",
+    "ai:assist",
+  ],
+  aiAllowedSources: ["journal_entry", "invoice", "purchase_order", "policy"],
+};
+
+const VIEWER_POLICY: RolePolicy = {
+  key: "viewer",
+  displayName: "Viewer",
+  approvalLimit: 0,
+  permissions: [
+    "reporting:read",
+    "procurement:read",
+    "inventory:read",
+    "sales:read",
+    "ai:assist",
+  ],
+  aiAllowedSources: ["policy"],
+};
+
 export const ROLE_POLICIES: Record<ErpRoleKey, RolePolicy> = {
-  erp_admin: {
-    key: "erp_admin",
-    displayName: "ERP Administrator",
-    approvalLimit: null,
-    permissions: [
-      "procurement:read",
-      "procurement:write",
-      "inventory:read",
-      "inventory:write",
-      "sales:read",
-      "sales:write",
-      "invoicing:read",
-      "invoicing:write",
-      "finance:read",
-      "finance:write",
-      "approvals:read",
-      "approvals:decide",
-      "reporting:read",
-      "ai:assist",
-    ],
-    aiAllowedSources: ["purchase_order", "vendor", "inventory", "invoice", "journal_entry", "policy"],
-  },
-  procurement_officer: {
-    key: "procurement_officer",
-    displayName: "Procurement Officer",
-    approvalLimit: 0,
-    permissions: [
-      "procurement:read",
-      "procurement:write",
-      "inventory:read",
-      "reporting:read",
-      "ai:assist",
-    ],
-    aiAllowedSources: ["purchase_order", "vendor", "inventory"],
-  },
-  warehouse_operator: {
-    key: "warehouse_operator",
-    displayName: "Warehouse Operator",
-    approvalLimit: 0,
-    permissions: [
-      "inventory:read",
-      "inventory:write",
-      "procurement:read",
-      "ai:assist",
-    ],
-    aiAllowedSources: ["inventory", "purchase_order"],
-  },
-  sales_user: {
-    key: "sales_user",
-    displayName: "Sales User",
-    approvalLimit: 0,
-    permissions: [
-      "sales:read",
-      "sales:write",
-      "invoicing:read",
-      "invoicing:write",
-      "inventory:read",
-      "reporting:read",
-      "ai:assist",
-    ],
-    aiAllowedSources: ["sales_order", "invoice", "inventory"],
-  },
-  finance_officer: {
-    key: "finance_officer",
-    displayName: "Finance Officer",
-    approvalLimit: 50000,
-    permissions: [
-      "finance:read",
-      "finance:write",
-      "invoicing:read",
-      "invoicing:write",
-      "procurement:read",
-      "approvals:read",
-      "approvals:decide",
-      "reporting:read",
-      "ai:assist",
-    ],
-    aiAllowedSources: ["journal_entry", "invoice", "purchase_order", "policy"],
-  },
+  erp_admin: ADMIN_POLICY,
+  admin: ADMIN_POLICY,
+  procurement_officer: PROCUREMENT_POLICY,
+  procurement: PROCUREMENT_POLICY,
+  warehouse_operator: WAREHOUSE_POLICY,
+  warehouse: WAREHOUSE_POLICY,
+  sales_user: SALES_POLICY,
+  sales: SALES_POLICY,
+  finance_officer: FINANCE_POLICY,
+  finance: FINANCE_POLICY,
+  viewer: VIEWER_POLICY,
   department_manager: {
     key: "department_manager",
     displayName: "Department Manager",

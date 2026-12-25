@@ -121,14 +121,9 @@ export function Sidebar({
             <Layers className="h-4 w-4" />
           </div>
           {!collapsed && (
-            <div className="flex flex-col leading-tight">
-              <span className="text-sm font-bold tracking-tight text-white">
-                EnterpriseX
-              </span>
-              <span className="text-[10px] font-medium uppercase tracking-wider text-indigo-400">
-                ERP Suite
-              </span>
-            </div>
+            <span className="text-sm font-bold tracking-tight text-white">
+              EnterpriseX
+            </span>
           )}
         </Link>
 

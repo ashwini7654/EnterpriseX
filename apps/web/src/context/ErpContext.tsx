@@ -1,6 +1,15 @@
 "use client";
 
-import React, { createContext, useContext, useState, useCallback, useMemo } from "react";
+import React, {
+  createContext,
+  useContext,
+  useState,
+  useCallback,
+  useMemo,
+  useEffect,
+} from "react";
+import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   ErpRole,
   ErpModule,
@@ -8,6 +17,8 @@ import {
   canAccessModule,
   canPerformAction,
   ROLE_DEFINITIONS,
+  ApiSignupRole,
+  mapApiRoleToErpRole,
 } from "@/lib/rbac";
 import {
   ORG_CONTEXTS,
@@ -45,9 +56,34 @@ export interface NotificationItem {
   unread: boolean;
 }
 
+export interface AuthenticatedUser {
+  id: string;
+  fullName: string;
+  email: string;
+  role: string;
+}
+
+const API_BASE_URL =
+  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000/api/v1";
+
+const TOKEN_STORAGE_KEY = "enterprisex_access_token";
+const USER_STORAGE_KEY = "enterprisex_user";
+
 interface ErpContextValue {
   role: ErpRole;
   setRole: (role: ErpRole) => void;
+  authenticatedUser: AuthenticatedUser | null;
+  accessToken: string | null;
+  isAuthenticated: boolean;
+  authReady: boolean;
+  loginWithCredentials: (email: string, password: string) => Promise<void>;
+  signupAccount: (
+    fullName: string,
+    email: string,
+    password: string,
+    role: ApiSignupRole
+  ) => Promise<void>;
+  logout: () => Promise<void>;
   orgContext: OrgContextOption;
   setOrgContext: (org: OrgContextOption) => void;
   canAccess: (mod: ErpModule) => boolean;
@@ -88,11 +124,139 @@ const ErpContext = createContext<ErpContextValue | null>(null);
 export function ErpProvider({
   children,
   initialRole = "ERP Administrator",
+  initialAuthenticated = false,
 }: {
   children: React.ReactNode;
   initialRole?: ErpRole;
+  initialAuthenticated?: boolean;
 }) {
+  const router = useRouter();
+  const queryClient = useQueryClient();
+
   const [role, setRole] = useState<ErpRole>(initialRole);
+  const [authenticatedUser, setAuthenticatedUser] =
+    useState<AuthenticatedUser | null>(
+      initialAuthenticated
+        ? {
+            id: "demo-user",
+            fullName: ROLE_DEFINITIONS[initialRole].userName,
+            email: ROLE_DEFINITIONS[initialRole].userEmail,
+            role: initialRole,
+          }
+        : null
+    );
+  const [accessToken, setAccessToken] = useState<string | null>(
+    initialAuthenticated ? "test-session-token" : null
+  );
+  const [authReady, setAuthReady] = useState<boolean>(initialAuthenticated);
+
+  useEffect(() => {
+    if (initialAuthenticated) {
+      setAuthReady(true);
+      return;
+    }
+    try {
+      const savedToken = window.localStorage.getItem(TOKEN_STORAGE_KEY);
+      const savedUserRaw = window.localStorage.getItem(USER_STORAGE_KEY);
+      if (savedToken && savedUserRaw) {
+        const parsedUser = JSON.parse(savedUserRaw) as AuthenticatedUser;
+        setAccessToken(savedToken);
+        setAuthenticatedUser(parsedUser);
+        setRole(mapApiRoleToErpRole(parsedUser.role));
+      }
+    } catch {
+      window.localStorage.removeItem(TOKEN_STORAGE_KEY);
+      window.localStorage.removeItem(USER_STORAGE_KEY);
+    } finally {
+      setAuthReady(true);
+    }
+  }, [initialAuthenticated]);
+
+  const loginWithCredentials = useCallback(
+    async (email: string, password: string) => {
+      const res = await fetch(`${API_BASE_URL}/auth/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ email, password }),
+      });
+
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json?.success) {
+        const message =
+          json?.error?.message ?? "Invalid email or password.";
+        throw new Error(message);
+      }
+
+      const { accessToken: token, user } = json.data as {
+        accessToken: string;
+        user: AuthenticatedUser;
+      };
+
+      window.localStorage.setItem(TOKEN_STORAGE_KEY, token);
+      window.localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(user));
+
+      setAccessToken(token);
+      setAuthenticatedUser(user);
+      setRole(mapApiRoleToErpRole(user.role));
+      queryClient.clear();
+    },
+    [queryClient]
+  );
+
+  const signupAccount = useCallback(
+    async (
+      fullName: string,
+      email: string,
+      password: string,
+      selectedRole: ApiSignupRole
+    ) => {
+      const res = await fetch(`${API_BASE_URL}/auth/signup`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ fullName, email, password, role: selectedRole }),
+      });
+
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json?.success) {
+        const message =
+          json?.error?.message ?? "Unable to create account.";
+        throw new Error(message);
+      }
+    },
+    []
+  );
+
+  const logout = useCallback(async () => {
+    try {
+      await fetch(`${API_BASE_URL}/auth/logout`, {
+        method: "POST",
+        credentials: "include",
+        headers: accessToken
+          ? { Authorization: `Bearer ${accessToken}` }
+          : undefined,
+      });
+    } catch {
+      // Proceed with local session teardown even if API is unreachable
+    }
+
+    if (typeof window !== "undefined") {
+      window.localStorage.removeItem(TOKEN_STORAGE_KEY);
+      window.localStorage.removeItem(USER_STORAGE_KEY);
+      window.sessionStorage.clear();
+      document.cookie =
+        "enterprisex_token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax";
+      document.cookie =
+        "enterprisex_refresh=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax";
+    }
+
+    queryClient.clear();
+    setAccessToken(null);
+    setAuthenticatedUser(null);
+    router.replace("/login");
+  }, [accessToken, queryClient, router]);
+
   const [orgContext, setOrgContext] = useState<OrgContextOption>(ORG_CONTEXTS[0]);
   const [copilotOpen, setCopilotOpen] = useState(false);
   const [aiEnabled, setAiEnabled] = useState(
@@ -125,11 +289,12 @@ export function ErpProvider({
 
   const appendAudit = useCallback(
     (module: string, action: string, entityRef: string, details: string) => {
-      const def = ROLE_DEFINITIONS[role];
+      const actorName =
+        authenticatedUser?.fullName ?? ROLE_DEFINITIONS[role].userName;
       const event: AuditEvent = {
         id: `aud-${Date.now()}`,
         timestamp: new Date().toISOString().replace("T", " ").slice(0, 19) + " UTC",
-        actor: def.userName,
+        actor: actorName,
         role,
         module,
         action,
@@ -138,7 +303,7 @@ export function ErpProvider({
       };
       setAuditEvents((prev) => [event, ...prev]);
     },
-    [role]
+    [authenticatedUser, role]
   );
 
   const canAccess = useCallback(
@@ -170,12 +335,13 @@ export function ErpProvider({
   const addPurchaseOrder = useCallback(
     (input: Omit<PurchaseOrder, "id" | "poNumber" | "requestedBy">) => {
       const nextNum = `PO-2026-0${842 + purchaseOrders.length}`;
-      const def = ROLE_DEFINITIONS[role];
+      const requester =
+        authenticatedUser?.fullName ?? ROLE_DEFINITIONS[role].userName;
       const newPo: PurchaseOrder = {
         ...input,
         id: `po-${Date.now()}`,
         poNumber: nextNum,
-        requestedBy: def.userName,
+        requestedBy: requester,
       };
       setPurchaseOrders((prev) => [newPo, ...prev]);
       if (input.status === "Pending Approval") {
@@ -184,7 +350,7 @@ export function ErpProvider({
             id: `apr-${Date.now()}`,
             reference: nextNum,
             type: "Purchase Order",
-            requester: def.userName,
+            requester,
             department: "Procurement",
             amount: input.totalAmount,
             submittedDate: input.orderDate,
@@ -196,7 +362,7 @@ export function ErpProvider({
       }
       appendAudit("Procurement", "Created Purchase Order", nextNum, `${input.vendorName} ($${input.totalAmount.toLocaleString()})`);
     },
-    [purchaseOrders.length, role, appendAudit]
+    [purchaseOrders.length, authenticatedUser, role, appendAudit]
   );
 
   const recordPayment = useCallback(
@@ -247,7 +413,8 @@ export function ErpProvider({
 
   const cyclePeriodStatus = useCallback(
     (periodId: string) => {
-      const def = ROLE_DEFINITIONS[role];
+      const actorName =
+        authenticatedUser?.fullName ?? ROLE_DEFINITIONS[role].userName;
       setPeriods((prev) =>
         prev.map((p) => {
           if (p.id !== periodId) return p;
@@ -258,11 +425,11 @@ export function ErpProvider({
               ? "Locked"
               : "Open";
           appendAudit("Finance", "Changed Period Status", p.name, `${p.status} -> ${nextStatus}`);
-          return { ...p, status: nextStatus, closedBy: def.userName };
+          return { ...p, status: nextStatus, closedBy: actorName };
         })
       );
     },
-    [role, appendAudit]
+    [authenticatedUser, role, appendAudit]
   );
 
   const resolveApproval = useCallback(
@@ -287,10 +454,19 @@ export function ErpProvider({
     setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })));
   }, []);
 
+  const isAuthenticated = Boolean(authenticatedUser && accessToken);
+
   const value = useMemo<ErpContextValue>(
     () => ({
       role,
       setRole,
+      authenticatedUser,
+      accessToken,
+      isAuthenticated,
+      authReady,
+      loginWithCredentials,
+      signupAccount,
+      logout,
       orgContext,
       setOrgContext,
       canAccess,
@@ -326,6 +502,13 @@ export function ErpProvider({
     }),
     [
       role,
+      authenticatedUser,
+      accessToken,
+      isAuthenticated,
+      authReady,
+      loginWithCredentials,
+      signupAccount,
+      logout,
       orgContext,
       canAccess,
       canAct,

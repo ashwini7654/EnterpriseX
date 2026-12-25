@@ -1,20 +1,38 @@
 "use client";
 
-import React, { useState } from "react";
-import { usePathname } from "next/navigation";
+import React, { useEffect, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { Sidebar } from "@/components/shell/Sidebar";
 import { TopHeader } from "@/components/shell/TopHeader";
 import { GlobalSearchModal } from "@/components/shell/GlobalSearchModal";
 import { AiCopilotDrawer } from "@/components/copilot/AiCopilotDrawer";
+import { useErp } from "@/context/ErpContext";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
+  const { isAuthenticated, authReady } = useErp();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  // Login page renders standalone without ERP shell chrome
-  if (pathname === "/login") {
+  const isAuthPage = pathname === "/login" || pathname === "/signup";
+
+  useEffect(() => {
+    if (authReady && !isAuthenticated && !isAuthPage) {
+      router.replace("/login");
+    }
+  }, [authReady, isAuthenticated, isAuthPage, router]);
+
+  if (isAuthPage) {
     return <>{children}</>;
+  }
+
+  if (!authReady || !isAuthenticated) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 text-xs text-slate-500">
+        Verifying session...
+      </div>
+    );
   }
 
   return (

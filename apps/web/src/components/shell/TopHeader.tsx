@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState } from "react";
-import Link from "next/link";
 import {
   Search,
   Bell,
@@ -11,16 +10,18 @@ import {
   Menu,
   LogOut,
   Check,
+  ChevronDown,
 } from "lucide-react";
 import { useErp } from "@/context/ErpContext";
-import { ALL_ROLES, ErpRole, ROLE_DEFINITIONS } from "@/lib/rbac";
+import { ROLE_DEFINITIONS } from "@/lib/rbac";
 import { ORG_CONTEXTS } from "@/lib/mock-data";
 import { cn } from "@/lib/utils";
 
 export function TopHeader({ onOpenMobileMenu }: { onOpenMobileMenu: () => void }) {
   const {
     role,
-    setRole,
+    authenticatedUser,
+    logout,
     orgContext,
     setOrgContext,
     copilotOpen,
@@ -32,12 +33,22 @@ export function TopHeader({ onOpenMobileMenu }: { onOpenMobileMenu: () => void }
   } = useErp();
 
   const [notifOpen, setNotifOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
   const unreadCount = notifications.filter((n) => n.unread).length;
   const roleDef = ROLE_DEFINITIONS[role];
 
+  const displayName = authenticatedUser?.fullName ?? roleDef.userName;
+  const displayEmail = authenticatedUser?.email ?? roleDef.userEmail;
+  const initials = displayName
+    .split(" ")
+    .map((p) => p[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
+
   return (
     <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white/95 px-4 backdrop-blur-sm sm:px-6">
-      {/* Left: Mobile menu + Global Search */}
+      {/* Left: Mobile menu + Brand + Global Search */}
       <div className="flex items-center gap-3">
         <button
           type="button"
@@ -47,6 +58,10 @@ export function TopHeader({ onOpenMobileMenu }: { onOpenMobileMenu: () => void }
         >
           <Menu className="h-4 w-4" />
         </button>
+
+        <span className="text-sm font-bold tracking-tight text-slate-900 lg:hidden">
+          EnterpriseX
+        </span>
 
         <button
           type="button"
@@ -61,9 +76,8 @@ export function TopHeader({ onOpenMobileMenu }: { onOpenMobileMenu: () => void }
         </button>
       </div>
 
-      {/* Right: Org/Warehouse Selector, Role Switcher, Notifications, AI Copilot */}
+      {/* Right: Org/Warehouse Selector, Role Badge, Notifications, AI Copilot, User Profile & Logout */}
       <div className="flex items-center gap-2 sm:gap-3">
-        {/* Org / Branch / Warehouse selector */}
         <div className="hidden xl:flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5">
           <Building className="h-3.5 w-3.5 text-slate-500 shrink-0" />
           <select
@@ -83,25 +97,13 @@ export function TopHeader({ onOpenMobileMenu }: { onOpenMobileMenu: () => void }
           </select>
         </div>
 
-        {/* Role Switcher */}
-        <div className="flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50/60 px-2.5 py-1.5">
+        {/* Active Role Badge */}
+        <div
+          data-testid="active-role-badge"
+          className="hidden sm:flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50/70 px-2.5 py-1.5 text-xs font-semibold text-indigo-900"
+        >
           <Shield className="h-3.5 w-3.5 text-indigo-600 shrink-0" />
-          <label htmlFor="role-switcher" className="sr-only">
-            Active ERP Role
-          </label>
-          <select
-            id="role-switcher"
-            aria-label="Role Switcher"
-            value={role}
-            onChange={(e) => setRole(e.target.value as ErpRole)}
-            className="bg-transparent text-xs font-semibold text-indigo-900 focus:outline-none cursor-pointer"
-          >
-            {ALL_ROLES.map((r) => (
-              <option key={r} value={r}>
-                {r}
-              </option>
-            ))}
-          </select>
+          <span>{role}</span>
         </div>
 
         {/* Notifications Bell */}
@@ -171,17 +173,48 @@ export function TopHeader({ onOpenMobileMenu }: { onOpenMobileMenu: () => void }
           </span>
         </button>
 
-        {/* User Avatar & Login Link */}
-        <Link
-          href="/login"
-          title={`${roleDef.userName} (${role}) — Switch / Sign Out`}
-          className="hidden sm:flex items-center gap-2 rounded-lg border border-slate-200 px-2 py-1 hover:bg-slate-50"
-        >
-          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-900 text-[10px] font-bold text-white">
-            {roleDef.avatarInitials}
-          </span>
-          <LogOut className="h-3.5 w-3.5 text-slate-400" />
-        </Link>
+        {/* User Profile & Logout Menu */}
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => setProfileOpen((v) => !v)}
+            aria-label="User profile menu"
+            className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 hover:bg-slate-50 transition-colors"
+          >
+            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-900 text-[10px] font-bold text-white">
+              {initials}
+            </span>
+            <span className="hidden md:block text-left leading-tight">
+              <span className="block text-xs font-semibold text-slate-900">
+                {displayName}
+              </span>
+            </span>
+            <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
+          </button>
+
+          {profileOpen && (
+            <div className="absolute right-0 mt-2 w-64 rounded-xl border border-slate-200 bg-white p-3 shadow-lg z-40">
+              <div className="pb-2.5 border-b border-slate-100">
+                <p className="text-xs font-bold text-slate-900">{displayName}</p>
+                <p className="text-[11px] text-slate-500 truncate">{displayEmail}</p>
+                <span className="mt-1.5 inline-flex items-center rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-semibold text-indigo-700">
+                  {role}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setProfileOpen(false);
+                  void logout();
+                }}
+                className="mt-2 flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 transition-colors"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                Logout
+              </button>
+            </div>
+          )}
+        </div>
       </div>
     </header>
   );

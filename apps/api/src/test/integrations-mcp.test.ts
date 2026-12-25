@@ -3,15 +3,13 @@ import request from "supertest";
 import { app } from "../app";
 import { signWebhookPayload } from "../modules/integrations/vendorWebhook";
 import { securityAuditService } from "../modules/auth/audit.service";
+import { registerAndLogin } from "./auth-helper";
 
 describe("EnterpriseX Integrations & MCP-Compatible Tool Adapter", () => {
   let adminToken = "";
 
   beforeAll(async () => {
-    const res = await request(app)
-      .post("/api/v1/auth/login")
-      .send({ role: "erp_admin", tenantId: "tenant-alpha" });
-    adminToken = res.body.data.accessToken;
+    adminToken = await registerAndLogin("admin");
   });
 
   describe("External Integrations", () => {
