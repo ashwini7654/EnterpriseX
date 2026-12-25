@@ -5,7 +5,11 @@ import { PROMPT_TEMPLATES } from "./prompts";
 export const aiController = {
   async assist(req: Request, res: Response, next: NextFunction) {
     try {
-      const result = await aiOrchestrator.assist(req.body, req.requestId);
+      const result = await aiOrchestrator.assist(req.body, req.requestId, {
+        actorId: req.user?.sub,
+        role: req.user?.role,
+        tenantId: req.user?.tenantId,
+      });
       res.json({
         success: true,
         data: result,

@@ -13,7 +13,13 @@ export const approvalsController = {
     try {
       const updated = approvalsService.resolveApproval(
         String(req.params.id),
-        req.body
+        req.body,
+        {
+          actorId: req.user!.sub,
+          role: req.user!.role,
+          tenantId: req.user!.tenantId,
+          requestId: req.requestId,
+        }
       );
       res.json({ success: true, data: updated, requestId: req.requestId });
     } catch (err) {

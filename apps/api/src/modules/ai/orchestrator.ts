@@ -1,5 +1,8 @@
 import { env } from "../../config/env";
+import { PgVectorRetrievalService } from "../../db/retrieval";
 import { AppError } from "../../middleware/errorHandler";
+import { securityAuditService } from "../auth/audit.service";
+import { ErpRoleKey, ROLE_POLICIES } from "../auth/rbac";
 import {
   AiAssistOutput,
   AiAssistRequest,
@@ -11,6 +14,13 @@ import {
   MockLlmProvider,
   OpenAiCompatibleProvider,
 } from "./provider";
+import {
+  detectPromptInjection,
+  isSourceAllowedForRole,
+  redactSensitiveData,
+  sanitizeRetrievedChunk,
+  verifyHitlConfirmation,
+} from "./security";
 
 export interface AiRequestMetadata {
   requestId: string;
@@ -20,7 +30,7 @@ export interface AiRequestMetadata {
   model: string;
   latencyMs: number;
   tokenEstimate: number;
-  status: "success" | "degraded" | "error";
+  status: "success" | "degraded" | "error" | "blocked";
 }
 
 export interface OrchestratorOptions {
@@ -31,10 +41,15 @@ export interface OrchestratorOptions {
   maxRetries?: number;
   retryBaseDelayMs?: number;
   model?: string;
+  actorId?: string;
+  role?: ErpRoleKey;
+  tenantId?: string;
+  retrieval?: PgVectorRetrievalService;
 }
 
 export class AiOrchestrator {
   private metadataLog: AiRequestMetadata[] = [];
+  public readonly defaultRetrieval = new PgVectorRetrievalService();
 
   private getDefaultProvider(): LlmProvider {
     if (env.LLM_PROVIDER === "openai-compatible") {
@@ -67,6 +82,10 @@ export class AiOrchestrator {
     const maxTokens = overrides.maxTokens ?? env.LLM_MAX_TOKENS;
     const maxRetries = overrides.maxRetries ?? 2;
     const retryBaseDelayMs = overrides.retryBaseDelayMs ?? 50;
+    const role: ErpRoleKey = overrides.role ?? "erp_admin";
+    const tenantId = overrides.tenantId ?? "tenant-alpha";
+    const actorId = overrides.actorId ?? `usr-${role}`;
+    const retrieval = overrides.retrieval ?? this.defaultRetrieval;
     const template = resolvePromptTemplate(input.promptId, input.module);
 
     if (!isEnabled) {
@@ -87,13 +106,80 @@ export class AiOrchestrator {
       );
     }
 
+    // 1. Prompt-injection filter
+    const injectionCheck = detectPromptInjection(input.query);
+    if (injectionCheck.blocked) {
+      securityAuditService.record({
+        requestId: correlationId,
+        actorId,
+        actorRole: role,
+        tenantId,
+        eventType: "AI_BLOCKED",
+        resource: "ai:assist",
+        outcome: "400_BLOCKED",
+        reason: injectionCheck.reason ?? "Prompt injection detected",
+      });
+      this.recordMetadata({
+        requestId: correlationId,
+        timestamp: new Date().toISOString(),
+        promptVersion: template.fullVersion,
+        provider: provider.name,
+        model,
+        latencyMs: Date.now() - start,
+        tokenEstimate: 0,
+        status: "blocked",
+      });
+      throw new AppError(
+        400,
+        "PROMPT_INJECTION_BLOCKED",
+        "Request blocked by AI security policy: unsafe instruction pattern detected."
+      );
+    }
+
+    // 2. HITL confirmation gate for consequential actions
+    const hitlRecord = verifyHitlConfirmation(
+      input.proposedAction,
+      input.confirmationToken,
+      actorId,
+      role,
+      tenantId,
+      correlationId
+    );
+
+    // 3. Sensitive-data redaction before retrieval & LLM call
+    const sanitizedQuery = redactSensitiveData(input.query);
+
+    // 4. Tenant- and role-isolated retrieval + allowlist filtering
+    const roleDisplayName = ROLE_POLICIES[role]?.displayName ?? role;
+    const rawChunks = await retrieval.search({
+      tenantId,
+      role: roleDisplayName,
+      query: sanitizedQuery,
+      topK: 3,
+    });
+    const allowedChunks = rawChunks.filter((r) =>
+      isSourceAllowedForRole(role, r.chunk.sourceType)
+    );
+    const contextSnippet = allowedChunks
+      .map(
+        (r) =>
+          `[${r.chunk.sourceRef}] ${redactSensitiveData(
+            sanitizeRetrievedChunk(r.chunk.content)
+          )}`
+      )
+      .join("\n");
+
+    const enrichedPrompt = contextSnippet
+      ? `[Role: ${roleDisplayName} | Module: ${input.module}]\nContext:\n${contextSnippet}\n\nQuery: ${sanitizedQuery}`
+      : `[Role: ${roleDisplayName} | Module: ${input.module}] ${sanitizedQuery}`;
+
     let lastError: unknown;
     for (let attempt = 0; attempt <= maxRetries; attempt++) {
       try {
         const result = await Promise.race([
           provider.generate({
             systemPrompt: template.systemPrompt,
-            userPrompt: `[Role: ${input.role} | Module: ${input.module}] ${input.query}`,
+            userPrompt: enrichedPrompt,
             maxTokens,
             timeoutMs,
             model,
@@ -103,14 +189,21 @@ export class AiOrchestrator {
           ),
         ]);
 
+        const retrievalCitations = allowedChunks.map((c) => c.chunk.sourceRef);
+        const mergedCitations = Array.from(
+          new Set([...retrievalCitations, ...result.citations])
+        );
+
         const output = aiAssistOutputSchema.parse({
-          answer: result.content,
-          citations: result.citations,
+          answer: redactSensitiveData(result.content),
+          citations: mergedCitations,
           promptVersion: template.fullVersion,
           correlationId,
           provider: result.provider,
           model: result.model,
           tokenEstimate: result.tokenEstimate,
+          redactedPrompt: sanitizedQuery,
+          hitlConfirmed: Boolean(hitlRecord),
         });
 
         this.recordMetadata({

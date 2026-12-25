@@ -14,7 +14,8 @@ export const aiAssistRequestSchema = z.object({
     ])
     .default("dashboard"),
   promptId: z.string().optional(),
-  role: z.string().optional().default("ERP Administrator"),
+  proposedAction: z.string().optional(),
+  confirmationToken: z.string().optional(),
 });
 
 export const aiAssistOutputSchema = z.object({
@@ -25,6 +26,8 @@ export const aiAssistOutputSchema = z.object({
   provider: z.string(),
   model: z.string(),
   tokenEstimate: z.number().int().nonnegative(),
+  redactedPrompt: z.string(),
+  hitlConfirmed: z.boolean(),
 });
 
 export type AiAssistRequest = z.infer<typeof aiAssistRequestSchema>;

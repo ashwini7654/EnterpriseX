@@ -1,17 +1,17 @@
 import { AppError } from "../../middleware/errorHandler";
 import { paginateAndFilter, PaginationQuery } from "../../lib/pagination";
 import { procurementRepository } from "../procurement/procurement.repository";
+import { securityAuditService } from "../auth/audit.service";
+import { ErpRoleKey, ROLE_POLICIES } from "../auth/rbac";
 import { approvalsRepository, ApprovalItem } from "./approvals.repository";
 import { ResolveApprovalInput } from "./approvals.schema";
 
-const ROLE_LIMITS: Record<string, number | null> = {
-  "ERP Administrator": null,
-  "Finance Officer": 50000,
-  "Department Manager": 25000,
-  "Procurement Officer": 0,
-  "Warehouse Operator": 0,
-  "Sales User": 0,
-};
+export interface ApprovalActor {
+  actorId: string;
+  role: ErpRoleKey;
+  tenantId: string;
+  requestId: string;
+}
 
 export const approvalsService = {
   listApprovals(query: Partial<PaginationQuery>) {
@@ -26,7 +26,11 @@ export const approvalsService = {
     );
   },
 
-  resolveApproval(id: string, input: ResolveApprovalInput): ApprovalItem {
+  resolveApproval(
+    id: string,
+    input: ResolveApprovalInput,
+    actor: ApprovalActor
+  ): ApprovalItem {
     const item = approvalsRepository.findById(id);
     if (!item) {
       throw new AppError(404, "APPROVAL_NOT_FOUND", `Approval item ${id} not found`);
@@ -39,12 +43,25 @@ export const approvalsService = {
       );
     }
 
-    const limit = ROLE_LIMITS[input.role] ?? 0;
+    const policy = ROLE_POLICIES[actor.role];
+    const limit = policy ? policy.approvalLimit : 0;
+
     if (input.decision === "Approved" && limit !== null && item.amount > limit) {
+      securityAuditService.record({
+        requestId: actor.requestId,
+        actorId: actor.actorId,
+        actorRole: actor.role,
+        tenantId: actor.tenantId,
+        eventType: "APPROVAL_DECISION",
+        resource: item.reference,
+        outcome: "403_LIMIT_EXCEEDED",
+        reason: `Approval limit (${limit}) exceeded by amount (${item.amount})`,
+      });
+
       throw new AppError(
         403,
         "APPROVAL_LIMIT_EXCEEDED",
-        `Role ${input.role} approval limit (${limit}) exceeded by amount (${item.amount})`
+        `Role ${actor.role} approval limit (${limit}) exceeded by amount (${item.amount})`
       );
     }
 
@@ -52,6 +69,18 @@ export const approvalsService = {
     if (item.type === "Purchase Order") {
       procurementRepository.updatePoStatus(item.reference, input.decision);
     }
+
+    securityAuditService.record({
+      requestId: actor.requestId,
+      actorId: actor.actorId,
+      actorRole: actor.role,
+      tenantId: actor.tenantId,
+      eventType: "APPROVAL_DECISION",
+      resource: item.reference,
+      outcome: input.decision.toUpperCase(),
+      reason: `Resolved ${item.reference} (${item.amount}) as ${input.decision}`,
+    });
+
     return item;
   },
 };

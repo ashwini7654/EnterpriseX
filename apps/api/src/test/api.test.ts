@@ -1,10 +1,19 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, beforeAll } from "vitest";
 import request from "supertest";
 import { app } from "../app";
 import { AiOrchestrator } from "../modules/ai/orchestrator";
 import { LlmProvider } from "../modules/ai/provider";
 
 describe("EnterpriseX Core API", () => {
+  let adminToken = "";
+
+  beforeAll(async () => {
+    const loginRes = await request(app)
+      .post("/api/v1/auth/login")
+      .send({ role: "erp_admin", tenantId: "tenant-alpha" });
+    adminToken = loginRes.body.data.accessToken;
+  });
+
   describe("Health, Readiness & Correlation ID", () => {
     it("returns /health and /ready with x-request-id propagation", async () => {
       const healthRes = await request(app)
@@ -28,6 +37,7 @@ describe("EnterpriseX Core API", () => {
       // 1. Create Vendor
       const vendorRes = await request(app)
         .post("/api/v1/procurement/vendors")
+        .set("Authorization", `Bearer ${adminToken}`)
         .send({
           name: "Titan Aerospace Forgings",
           category: "Metals & Alloys",
@@ -45,6 +55,7 @@ describe("EnterpriseX Core API", () => {
       // 2. Create Purchase Order
       const poRes = await request(app)
         .post("/api/v1/procurement/purchase-orders")
+        .set("Authorization", `Bearer ${adminToken}`)
         .send({
           vendorId,
           warehouse: "WH-NYC-01",
@@ -66,6 +77,7 @@ describe("EnterpriseX Core API", () => {
       // 3. Create Balanced Journal Entry
       const jeRes = await request(app)
         .post("/api/v1/finance/journal-entries")
+        .set("Authorization", `Bearer ${adminToken}`)
         .send({
           memo: "Accrual for Titan Aerospace Forgings",
           sourceModule: "Procurement",
@@ -79,7 +91,9 @@ describe("EnterpriseX Core API", () => {
       expect(jeRes.body.data.entryNumber).toMatch(/^JE-/);
 
       // 4. Fetch Reporting KPIs
-      const kpiRes = await request(app).get("/api/v1/reporting/kpis");
+      const kpiRes = await request(app)
+        .get("/api/v1/reporting/kpis")
+        .set("Authorization", `Bearer ${adminToken}`);
       expect(kpiRes.status).toBe(200);
       expect(kpiRes.body.data.cashPosition).toBeGreaterThan(0);
       expect(kpiRes.body.data.openPoTotal).toBeGreaterThanOrEqual(6000);
@@ -90,6 +104,7 @@ describe("EnterpriseX Core API", () => {
     it("rejects unbalanced journal entry and missing required fields with 400", async () => {
       const unbalancedRes = await request(app)
         .post("/api/v1/finance/journal-entries")
+        .set("Authorization", `Bearer ${adminToken}`)
         .send({
           memo: "Unbalanced test entry",
           lines: [
@@ -104,6 +119,7 @@ describe("EnterpriseX Core API", () => {
 
       const invalidVendorRes = await request(app)
         .post("/api/v1/procurement/vendors")
+        .set("Authorization", `Bearer ${adminToken}`)
         .send({ name: "A" });
 
       expect(invalidVendorRes.status).toBe(400);
@@ -111,9 +127,9 @@ describe("EnterpriseX Core API", () => {
     });
 
     it("returns safe 404 with no stack trace for unknown resource or route", async () => {
-      const missingPo = await request(app).get(
-        "/api/v1/procurement/purchase-orders/PO-DOES-NOT-EXIST"
-      );
+      const missingPo = await request(app)
+        .get("/api/v1/procurement/purchase-orders/PO-DOES-NOT-EXIST")
+        .set("Authorization", `Bearer ${adminToken}`);
 
       expect(missingPo.status).toBe(404);
       expect(missingPo.body.success).toBe(false);
@@ -130,11 +146,11 @@ describe("EnterpriseX Core API", () => {
     it("returns deterministic mock response with promptVersion and correlationId", async () => {
       const res = await request(app)
         .post("/api/v1/ai/assist")
+        .set("Authorization", `Bearer ${adminToken}`)
         .set("x-request-id", "ai-corr-001")
         .send({
           query: "Summarize pending PO approvals over $10k",
           module: "procurement",
-          role: "Finance Officer",
         });
 
       expect(res.status).toBe(200);
@@ -143,7 +159,9 @@ describe("EnterpriseX Core API", () => {
       expect(res.body.data.correlationId).toBe("ai-corr-001");
       expect(res.body.data.citations).toContain("PO-2026-0841");
 
-      const metaRes = await request(app).get("/api/v1/ai/metadata");
+      const metaRes = await request(app)
+        .get("/api/v1/ai/metadata")
+        .set("Authorization", `Bearer ${adminToken}`);
       expect(metaRes.status).toBe(200);
       expect(metaRes.body.data.length).toBeGreaterThan(0);
     });
@@ -151,6 +169,7 @@ describe("EnterpriseX Core API", () => {
     it("rejects invalid AI assist payload with 400", async () => {
       const res = await request(app)
         .post("/api/v1/ai/assist")
+        .set("Authorization", `Bearer ${adminToken}`)
         .send({ query: "x", module: "procurement" });
 
       expect(res.status).toBe(400);
@@ -175,7 +194,7 @@ describe("EnterpriseX Core API", () => {
 
       await expect(
         orchestrator.assist(
-          { query: "Test timeout", module: "dashboard", role: "ERP Administrator" },
+          { query: "Test timeout", module: "dashboard" },
           "corr-timeout-1",
           { provider: slowProvider, timeoutMs: 25, maxRetries: 0 }
         )
@@ -190,7 +209,7 @@ describe("EnterpriseX Core API", () => {
 
       await expect(
         orchestrator.assist(
-          { query: "Summarize KPIs", module: "dashboard", role: "ERP Administrator" },
+          { query: "Summarize KPIs", module: "dashboard" },
           "corr-disabled-1",
           { aiEnabled: false }
         )
@@ -200,7 +219,9 @@ describe("EnterpriseX Core API", () => {
       });
 
       // Core ERP API remains 100% operational
-      const coreRes = await request(app).get("/api/v1/reporting/kpis");
+      const coreRes = await request(app)
+        .get("/api/v1/reporting/kpis")
+        .set("Authorization", `Bearer ${adminToken}`);
       expect(coreRes.status).toBe(200);
       expect(coreRes.body.success).toBe(true);
     });

@@ -5,6 +5,9 @@ import { env } from "./config/env";
 import { requestIdMiddleware } from "./middleware/requestId";
 import { requestLoggerMiddleware } from "./middleware/logger";
 import { errorHandler, notFoundHandler } from "./middleware/errorHandler";
+import { requireAuth, requirePermission } from "./middleware/auth";
+import { authRouter } from "./modules/auth/auth.routes";
+import { securityAuditService } from "./modules/auth/audit.service";
 import { procurementRouter } from "./modules/procurement/procurement.routes";
 import { inventoryRouter } from "./modules/inventory/inventory.routes";
 import { salesRouter } from "./modules/sales/sales.routes";
@@ -47,6 +50,21 @@ export function createApp() {
       requestId: req.requestId,
     });
   });
+
+  // Auth & Security Audit Trail
+  app.use("/api/v1/auth", authRouter);
+  app.get(
+    "/api/v1/audit-trail",
+    requireAuth,
+    requirePermission("reporting", "read"),
+    (req, res) => {
+      res.json({
+        success: true,
+        data: securityAuditService.listAll(),
+        requestId: req.requestId,
+      });
+    }
+  );
 
   // Domain API v1
   app.use("/api/v1/procurement", procurementRouter);
