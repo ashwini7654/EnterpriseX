@@ -18,7 +18,8 @@
     "lint:api": "npm run lint --workspace=apps/api",
     "typecheck:api": "npm run typecheck --workspace=apps/api",
     "test:api": "npm run test --workspace=apps/api",
-    "db:migrate": "npm run db:migrate --workspace=apps/api"
+    "db:migrate": "npm run db:migrate --workspace=apps/api",
+    "eval:prompts": "node scripts/eval-prompts.mjs"
   },
   "engines": {
     "node": ">=20.0.0"

@@ -1,0 +1,11 @@
+# EnterpriseX Domain Code Ownership
+# Default fallback owner
+* @enterprisex/platform-core
+
+# Domain-specific ownership
+/apps/web/                 @enterprisex/frontend-erp
+/apps/api/                 @enterprisex/backend-erp
+/apps/finance-service/     @enterprisex/finance-data
+/infra/db/migrations/      @enterprisex/data-architecture
+/prompts/                  @enterprisex/ai-governance
+/infra/                    @enterprisex/infra-sre
