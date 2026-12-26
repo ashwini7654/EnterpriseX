@@ -23,9 +23,9 @@ agentRouter.post(
   "/p2p/run",
   requirePermission("ai", "assist"),
   validateRequest({ body: runAgentSchema }),
-  (req: Request, res: Response, next: NextFunction) => {
+  async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const { checkpoint, deduplicated } = agentWorkflowOrchestrator.startRun({
+      const { checkpoint, deduplicated } = await agentWorkflowOrchestrator.startRun({
         ...req.body,
         tenantId: req.user!.tenantId,
         role: req.user!.role,
@@ -46,9 +46,9 @@ agentRouter.post(
   "/p2p/:id/approve",
   requirePermission("approvals", "decide"),
   validateRequest({ body: approveAgentSchema }),
-  (req: Request, res: Response, next: NextFunction) => {
+  async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const updated = agentWorkflowOrchestrator.approveAndResume(
+      const updated = await agentWorkflowOrchestrator.approveAndResume(
         String(req.params.id),
         req.body.decision,
         req.user!.sub,

@@ -1,3 +1,5 @@
+import { dbManager, DEFAULT_ORG_ID } from "../../db/client";
+
 export interface SalesOrder {
   id: string;
   orderNumber: string;
@@ -33,13 +35,64 @@ class SalesRepository {
     },
   ];
 
-  listOrders(): SalesOrder[] {
-    return [...this.orders];
+  async listOrders(organizationId = DEFAULT_ORG_ID): Promise<SalesOrder[]> {
+    if (!dbManager.isConfigured()) {
+      return [...this.orders];
+    }
+    const pool = dbManager.getPool();
+    const { rows } = await pool.query<{
+      id: string;
+      order_number: string;
+      customer_name: string;
+      order_date: Date;
+      fulfillment_status: SalesOrder["fulfillmentStatus"];
+      status: SalesOrder["status"];
+      total_amount: string;
+      owner_name: string | null;
+    }>(
+      `SELECT so.id::text, so.order_number, so.customer_name, so.order_date,
+              so.fulfillment_status, so.status, so.total_amount::text,
+              u.full_name AS owner_name
+       FROM sales_orders so
+       LEFT JOIN users u ON u.id = so.owner_id
+       WHERE so.organization_id = $1
+       ORDER BY so.created_at DESC`,
+      [organizationId]
+    );
+    return rows.map((r) => ({
+      id: r.id,
+      orderNumber: r.order_number,
+      customer: r.customer_name,
+      orderDate: new Date(r.order_date).toISOString().slice(0, 10),
+      fulfillmentStatus: r.fulfillment_status,
+      status: r.status,
+      totalAmount: Number(r.total_amount),
+      owner: r.owner_name ?? "Sales User",
+    }));
   }
 
-  createOrder(order: SalesOrder): SalesOrder {
-    this.orders.unshift(order);
-    return order;
+  async createOrder(order: SalesOrder, organizationId = DEFAULT_ORG_ID): Promise<SalesOrder> {
+    if (!dbManager.isConfigured()) {
+      this.orders.unshift(order);
+      return order;
+    }
+    const pool = dbManager.getPool();
+    const { rows } = await pool.query<{ id: string }>(
+      `INSERT INTO sales_orders
+         (organization_id, order_number, customer_name, order_date, fulfillment_status, status, total_amount)
+       VALUES ($1, $2, $3, $4::date, $5, $6, $7)
+       RETURNING id::text`,
+      [
+        organizationId,
+        order.orderNumber,
+        order.customer,
+        order.orderDate,
+        order.fulfillmentStatus,
+        order.status,
+        order.totalAmount,
+      ]
+    );
+    return { ...order, id: rows[0].id };
   }
 }
 

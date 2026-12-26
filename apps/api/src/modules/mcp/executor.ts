@@ -128,16 +128,15 @@ export class McpToolExecutor {
     switch (name) {
       case "erp_get_vendor": {
         const q = String(args.vendorQuery).toLowerCase();
+        const vendors = await procurementRepository.listVendors();
         const vendor =
-          procurementRepository
-            .listVendors()
-            .find((v) => v.id === args.vendorQuery || v.code.toLowerCase() === q || v.name.toLowerCase().includes(q)) ??
+          vendors.find((v) => v.id === args.vendorQuery || v.code.toLowerCase() === q || v.name.toLowerCase().includes(q)) ??
           null;
         return { found: Boolean(vendor), vendor };
       }
 
       case "erp_get_po_status": {
-        const po = procurementRepository.findPoById(String(args.poNumber));
+        const po = await procurementRepository.findPoById(String(args.poNumber));
         if (!po) {
           throw new AppError(404, "PO_NOT_FOUND", `PO ${args.poNumber} not found`);
         }
@@ -150,9 +149,10 @@ export class McpToolExecutor {
 
       case "erp_check_stock": {
         const sku = String(args.sku);
-        const movements = inventoryRepository
-          .listMovements()
-          .filter((m) => m.sku.toLowerCase() === sku.toLowerCase());
+        const allMovements = await inventoryRepository.listMovements();
+        const movements = allMovements.filter(
+          (m) => m.sku.toLowerCase() === sku.toLowerCase()
+        );
         return {
           sku,
           movementCount: movements.length,
@@ -176,7 +176,7 @@ export class McpToolExecutor {
 
       case "erp_export_journals": {
         const fmt = args.format === "csv" ? "csv" : "json";
-        const content = accountingIo.exportData("journals", fmt);
+        const content = await accountingIo.exportData("journals", fmt);
         return {
           format: fmt,
           content,

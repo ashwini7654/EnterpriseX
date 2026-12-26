@@ -84,8 +84,8 @@ describe("EnterpriseX Edge-Case Regression Suite", () => {
   });
 
   it("rejects 3-way invoice match exceeding 1% tolerance without posting stock or journal", async () => {
-    const stockBefore = inventoryRepository.listMovements().length;
-    const jeBefore = financeRepository.listJournalEntries().length;
+    const stockBefore = (await inventoryRepository.listMovements()).length;
+    const jeBefore = (await financeRepository.listJournalEntries()).length;
 
     const createRes = await request(app)
       .post("/api/v1/workflows/p2p")
@@ -111,8 +111,8 @@ describe("EnterpriseX Edge-Case Regression Suite", () => {
 
     expect(advRes.status).toBe(422);
     expect(advRes.body.error.code).toBe("INVOICE_MATCH_VARIANCE");
-    expect(inventoryRepository.listMovements().length).toBe(stockBefore);
-    expect(financeRepository.listJournalEntries().length).toBe(jeBefore);
+    expect((await inventoryRepository.listMovements()).length).toBe(stockBefore);
+    expect((await financeRepository.listJournalEntries()).length).toBe(jeBefore);
   });
 
   it("enforces exact approval boundary (limit succeeds, limit + 0.01 returns 403 and logs audit)", async () => {
@@ -174,7 +174,7 @@ describe("EnterpriseX Edge-Case Regression Suite", () => {
   });
 
   it("produces zero duplicate side effects when replaying completed workflow or MCP write action", async () => {
-    const stockBefore = inventoryRepository.listMovements().length;
+    const stockBefore = (await inventoryRepository.listMovements()).length;
 
     const wfCreate1 = await request(app)
       .post("/api/v1/workflows/p2p")
@@ -195,7 +195,7 @@ describe("EnterpriseX Edge-Case Regression Suite", () => {
       .set("Authorization", `Bearer ${adminToken}`)
       .send({});
 
-    const stockAfterFirstAdvance = inventoryRepository.listMovements().length;
+    const stockAfterFirstAdvance = (await inventoryRepository.listMovements()).length;
     expect(stockAfterFirstAdvance).toBe(stockBefore + 1);
 
     // Replay creation & advance with same idempotencyKey / completed ID
@@ -213,7 +213,7 @@ describe("EnterpriseX Edge-Case Regression Suite", () => {
       });
     expect(wfCreate2.body.deduplicated).toBe(true);
     expect(wfCreate2.body.data.id).toBe(wfId);
-    expect(inventoryRepository.listMovements().length).toBe(stockAfterFirstAdvance);
+    expect((await inventoryRepository.listMovements()).length).toBe(stockAfterFirstAdvance);
 
     // MCP write replay
     const mcpPayload = {

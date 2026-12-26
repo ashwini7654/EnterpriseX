@@ -45,9 +45,9 @@ workflowRouter.post(
   "/p2p/:id/advance",
   requirePermission("approvals", "decide"),
   validateRequest({ body: advanceSchema }),
-  (req: Request, res: Response, next: NextFunction) => {
+  async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const updated = p2pWorkflowEngine.advance(String(req.params.id), {
+      const updated = await p2pWorkflowEngine.advance(String(req.params.id), {
         role: req.user!.role,
         simulateJournalFailure: req.body.simulateJournalFailure,
       });
@@ -61,9 +61,9 @@ workflowRouter.post(
 workflowRouter.post(
   "/p2p/:id/compensate",
   requirePermission("approvals", "decide"),
-  (req: Request, res: Response, next: NextFunction) => {
+  async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const updated = p2pWorkflowEngine.compensate(
+      const updated = await p2pWorkflowEngine.compensate(
         String(req.params.id),
         typeof req.body?.reason === "string" ? req.body.reason : "Manual compensation"
       );

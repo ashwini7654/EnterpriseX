@@ -18,7 +18,7 @@ export interface StartAgentRunInput {
 }
 
 export class AgentWorkflowOrchestrator {
-  startRun(input: StartAgentRunInput): { checkpoint: AgentCheckpoint; deduplicated: boolean } {
+  async startRun(input: StartAgentRunInput): Promise<{ checkpoint: AgentCheckpoint; deduplicated: boolean }> {
     const isAiEnabled = input.aiEnabledOverride ?? env.AI_ENABLED;
     if (!isAiEnabled) {
       throw new AppError(
@@ -63,20 +63,20 @@ export class AgentWorkflowOrchestrator {
 
     // Node 1: LOOKUP_PO
     tick();
-    const poData = executeAgentTool("lookup_po", { poNumber: input.poNumber }, input.role);
+    const poData = await executeAgentTool("lookup_po", { poNumber: input.poNumber }, input.role);
     cp.amount = Number(poData.amount);
     cp.completedNodes.push("LOOKUP_PO");
     cp.currentNode = "CHECK_RECEIPT";
 
     // Node 2: CHECK_RECEIPT
     tick();
-    executeAgentTool("check_receipt", { poNumber: input.poNumber }, input.role);
+    await executeAgentTool("check_receipt", { poNumber: input.poNumber }, input.role);
     cp.completedNodes.push("CHECK_RECEIPT");
     cp.currentNode = "VALIDATE_MATCH";
 
     // Node 3: VALIDATE_MATCH
     tick();
-    const matchRes = executeAgentTool(
+    const matchRes = await executeAgentTool(
       "validate_invoice_match",
       { poAmount: cp.amount, invoiceAmount: input.invoiceAmount ?? cp.amount },
       input.role
@@ -93,7 +93,7 @@ export class AgentWorkflowOrchestrator {
 
     // Node 4: DRAFT_JOURNAL
     tick();
-    executeAgentTool(
+    await executeAgentTool(
       "draft_journal_entry",
       { poNumber: input.poNumber, amount: cp.amount },
       input.role
@@ -108,12 +108,12 @@ export class AgentWorkflowOrchestrator {
     return { checkpoint: cp, deduplicated: false };
   }
 
-  approveAndResume(
+  async approveAndResume(
     runId: string,
     decision: "approved" | "rejected",
     actorId: string,
     role: ErpRoleKey
-  ): AgentCheckpoint {
+  ): Promise<AgentCheckpoint> {
     const cp = agentCheckpointStore.get(runId);
     if (!cp) {
       throw new AppError(404, "AGENT_RUN_NOT_FOUND", `Agent run ${runId} not found`);
@@ -136,7 +136,7 @@ export class AgentWorkflowOrchestrator {
     }
 
     // Verify tool permission for consequential posting
-    executeAgentTool(
+    await executeAgentTool(
       "propose_posting",
       { poNumber: cp.poNumber, amount: cp.amount },
       role
@@ -150,7 +150,7 @@ export class AgentWorkflowOrchestrator {
     cp.completedNodes.push("AWAITING_APPROVAL");
     cp.currentNode = "EXECUTE_POSTING";
 
-    const je = financeRepository.createJournalEntry({
+    const je = await financeRepository.createJournalEntry({
       id: `je-agt-${Date.now()}`,
       entryNumber: `JE-AGT-${Date.now().toString().slice(-4)}`,
       date: new Date().toISOString().slice(0, 10),

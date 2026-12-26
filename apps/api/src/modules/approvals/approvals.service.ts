@@ -14,9 +14,10 @@ export interface ApprovalActor {
 }
 
 export const approvalsService = {
-  listApprovals(query: Partial<PaginationQuery>) {
+  async listApprovals(query: Partial<PaginationQuery>) {
+    const items = await approvalsRepository.listAll();
     return paginateAndFilter(
-      approvalsRepository.listAll(),
+      items,
       query,
       (a, q) =>
         a.reference.toLowerCase().includes(q) ||
@@ -26,12 +27,12 @@ export const approvalsService = {
     );
   },
 
-  resolveApproval(
+  async resolveApproval(
     id: string,
     input: ResolveApprovalInput,
     actor: ApprovalActor
-  ): ApprovalItem {
-    const item = approvalsRepository.findById(id);
+  ): Promise<ApprovalItem> {
+    const item = await approvalsRepository.findById(id);
     if (!item) {
       throw new AppError(404, "APPROVAL_NOT_FOUND", `Approval item ${id} not found`);
     }
@@ -65,9 +66,14 @@ export const approvalsService = {
       );
     }
 
-    item.status = input.decision;
+    const updated = await approvalsRepository.updateStatus(
+      id,
+      input.decision,
+      actor.actorId,
+      limit
+    );
     if (item.type === "Purchase Order") {
-      procurementRepository.updatePoStatus(item.reference, input.decision);
+      await procurementRepository.updatePoStatus(item.reference, input.decision);
     }
 
     securityAuditService.record({
@@ -81,6 +87,6 @@ export const approvalsService = {
       reason: `Resolved ${item.reference} (${item.amount}) as ${input.decision}`,
     });
 
-    return item;
+    return updated;
   },
 };

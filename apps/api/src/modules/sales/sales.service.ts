@@ -3,9 +3,10 @@ import { CreateSalesOrderInput } from "./sales.schema";
 import { SalesOrder, salesRepository } from "./sales.repository";
 
 export const salesService = {
-  listOrders(query: Partial<PaginationQuery>) {
+  async listOrders(query: Partial<PaginationQuery>) {
+    const orders = await salesRepository.listOrders();
     return paginateAndFilter(
-      salesRepository.listOrders(),
+      orders,
       query,
       (o, q) =>
         o.orderNumber.toLowerCase().includes(q) ||
@@ -14,8 +15,8 @@ export const salesService = {
     );
   },
 
-  createOrder(input: CreateSalesOrderInput): SalesOrder {
-    const current = salesRepository.listOrders();
+  async createOrder(input: CreateSalesOrderInput): Promise<SalesOrder> {
+    const current = await salesRepository.listOrders();
     const order: SalesOrder = {
       id: `so-${Date.now()}`,
       orderNumber: `SO-2026-${1193 + current.length}`,

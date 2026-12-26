@@ -11,6 +11,11 @@ import React, {
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import {
+  API_BASE_URL,
+  apiRequest,
+  isLiveApiToken,
+} from "@/lib/api-client";
+import {
   ErpRole,
   ErpModule,
   ErpAction,
@@ -62,9 +67,6 @@ export interface AuthenticatedUser {
   email: string;
   role: string;
 }
-
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000/api/v1";
 
 const TOKEN_STORAGE_KEY = "enterprisex_access_token";
 const USER_STORAGE_KEY = "enterprisex_user";
@@ -183,8 +185,8 @@ export function ErpProvider({
           });
       }
     } catch {
-      window.localStorage.removeItem(TOKEN_STORAGE_KEY);
-      window.localStorage.removeItem(USER_STORAGE_KEY);
+      window.localStorage?.removeItem?.(TOKEN_STORAGE_KEY);
+      window.localStorage?.removeItem?.(USER_STORAGE_KEY);
     } finally {
       setAuthReady(true);
     }
@@ -288,10 +290,16 @@ export function ErpProvider({
   const [purchaseOrders, setPurchaseOrders] = useState<PurchaseOrder[]>(
     INITIAL_PURCHASE_ORDERS
   );
-  const [goodsReceipts] = useState<GoodsReceipt[]>(INITIAL_GOODS_RECEIPTS);
-  const [warehouses] = useState<Warehouse[]>(INITIAL_WAREHOUSES);
-  const [stockMovements] = useState<StockMovement[]>(INITIAL_STOCK_MOVEMENTS);
-  const [salesOrders] = useState<SalesOrder[]>(INITIAL_SALES_ORDERS);
+  const [goodsReceipts, setGoodsReceipts] = useState<GoodsReceipt[]>(
+    INITIAL_GOODS_RECEIPTS
+  );
+  const [warehouses, setWarehouses] = useState<Warehouse[]>(INITIAL_WAREHOUSES);
+  const [stockMovements, setStockMovements] = useState<StockMovement[]>(
+    INITIAL_STOCK_MOVEMENTS
+  );
+  const [salesOrders, setSalesOrders] = useState<SalesOrder[]>(
+    INITIAL_SALES_ORDERS
+  );
   const [invoices, setInvoices] = useState<SalesInvoice[]>(INITIAL_INVOICES);
   const [payments, setPayments] = useState<PaymentRecord[]>(INITIAL_PAYMENTS);
   const [journalEntries, setJournalEntries] = useState<JournalEntry[]>(
@@ -300,6 +308,47 @@ export function ErpProvider({
   const [periods, setPeriods] = useState<FinancialPeriod[]>(INITIAL_PERIODS);
   const [approvals, setApprovals] = useState<ApprovalItem[]>(INITIAL_APPROVALS);
   const [auditEvents, setAuditEvents] = useState<AuditEvent[]>(INITIAL_AUDIT_EVENTS);
+
+  // Hydrate domain modules from live Express API when authenticated with a real JWT
+  useEffect(() => {
+    if (!isLiveApiToken(accessToken)) return;
+    let cancelled = false;
+
+    const hydrate = async () => {
+      const results = await Promise.allSettled([
+        apiRequest<Vendor[]>("/procurement/vendors?limit=100", accessToken),
+        apiRequest<PurchaseOrder[]>("/procurement/purchase-orders?limit=100", accessToken),
+        apiRequest<GoodsReceipt[]>("/procurement/goods-receipts?limit=100", accessToken),
+        apiRequest<Warehouse[]>("/inventory/warehouses?limit=100", accessToken),
+        apiRequest<StockMovement[]>("/inventory/stock-movements?limit=100", accessToken),
+        apiRequest<SalesOrder[]>("/sales/orders?limit=100", accessToken),
+        apiRequest<SalesInvoice[]>("/invoicing/invoices?limit=100", accessToken),
+        apiRequest<PaymentRecord[]>("/invoicing/payments?limit=100", accessToken),
+        apiRequest<JournalEntry[]>("/finance/journal-entries?limit=100", accessToken),
+        apiRequest<FinancialPeriod[]>("/finance/periods", accessToken),
+        apiRequest<ApprovalItem[]>("/approvals?limit=100", accessToken),
+      ]);
+
+      if (cancelled) return;
+      const [v, po, grn, wh, sm, so, inv, pay, je, per, apr] = results;
+      if (v.status === "fulfilled" && Array.isArray(v.value)) setVendors(v.value);
+      if (po.status === "fulfilled" && Array.isArray(po.value)) setPurchaseOrders(po.value);
+      if (grn.status === "fulfilled" && Array.isArray(grn.value)) setGoodsReceipts(grn.value);
+      if (wh.status === "fulfilled" && Array.isArray(wh.value)) setWarehouses(wh.value);
+      if (sm.status === "fulfilled" && Array.isArray(sm.value)) setStockMovements(sm.value);
+      if (so.status === "fulfilled" && Array.isArray(so.value)) setSalesOrders(so.value);
+      if (inv.status === "fulfilled" && Array.isArray(inv.value)) setInvoices(inv.value);
+      if (pay.status === "fulfilled" && Array.isArray(pay.value)) setPayments(pay.value);
+      if (je.status === "fulfilled" && Array.isArray(je.value)) setJournalEntries(je.value);
+      if (per.status === "fulfilled" && Array.isArray(per.value)) setPeriods(per.value);
+      if (apr.status === "fulfilled" && Array.isArray(apr.value)) setApprovals(apr.value);
+    };
+
+    void hydrate();
+    return () => {
+      cancelled = true;
+    };
+  }, [accessToken]);
   const [notifications, setNotifications] = useState<NotificationItem[]>([
     { id: "n-1", title: "PO-2026-0841 awaiting approval ($29,800)", time: "12m ago", unread: true },
     { id: "n-2", title: "WH-FRA-02 utilization reached 91%", time: "1h ago", unread: true },
@@ -338,17 +387,32 @@ export function ErpProvider({
   const addVendor = useCallback(
     (input: Omit<Vendor, "id" | "code" | "spendYtd" | "rating">) => {
       const nextCode = `VND-${1001 + vendors.length}`;
-      const newVendor: Vendor = {
+      const optimistic: Vendor = {
         ...input,
         id: `v-${Date.now()}`,
         code: nextCode,
         spendYtd: 0,
         rating: 4.5,
       };
-      setVendors((prev) => [newVendor, ...prev]);
+      setVendors((prev) => [optimistic, ...prev]);
       appendAudit("Procurement", "Created Vendor", nextCode, `${input.name} (${input.paymentTerms})`);
+
+      if (isLiveApiToken(accessToken)) {
+        void apiRequest<Vendor>("/procurement/vendors", accessToken, {
+          method: "POST",
+          body: JSON.stringify(input),
+        })
+          .then((created) => {
+            setVendors((prev) =>
+              prev.map((v) => (v.id === optimistic.id ? created : v))
+            );
+          })
+          .catch(() => {
+            // Retain optimistic state if API is offline
+          });
+      }
     },
-    [vendors.length, appendAudit]
+    [vendors.length, accessToken, appendAudit]
   );
 
   const addPurchaseOrder = useCallback(
@@ -380,8 +444,30 @@ export function ErpProvider({
         ]);
       }
       appendAudit("Procurement", "Created Purchase Order", nextNum, `${input.vendorName} ($${input.totalAmount.toLocaleString()})`);
+
+      if (isLiveApiToken(accessToken)) {
+        void apiRequest<PurchaseOrder>("/procurement/purchase-orders", accessToken, {
+          method: "POST",
+          body: JSON.stringify({
+            vendorId: input.vendorId,
+            warehouse: input.warehouse,
+            expectedDate: input.expectedDate,
+            status: input.status,
+            requestedBy: requester,
+            lines: input.lines,
+          }),
+        })
+          .then((created) => {
+            setPurchaseOrders((prev) =>
+              prev.map((p) => (p.id === newPo.id ? created : p))
+            );
+          })
+          .catch(() => {
+            // Retain optimistic state if API is offline
+          });
+      }
     },
-    [purchaseOrders.length, authenticatedUser, role, appendAudit]
+    [purchaseOrders.length, authenticatedUser, role, accessToken, appendAudit]
   );
 
   const recordPayment = useCallback(
@@ -413,8 +499,27 @@ export function ErpProvider({
         })
       );
       appendAudit("Sales", "Recorded Payment", payRef, `${targetInv.invoiceNumber} — $${amount.toLocaleString()} via ${method}`);
+
+      if (isLiveApiToken(accessToken)) {
+        void apiRequest<PaymentRecord>("/invoicing/payments", accessToken, {
+          method: "POST",
+          body: JSON.stringify({
+            invoiceId: targetInv.id,
+            amount,
+            method,
+          }),
+        })
+          .then((created) => {
+            setPayments((prev) =>
+              prev.map((p) => (p.id === newPayment.id ? created : p))
+            );
+          })
+          .catch(() => {
+            // Retain optimistic state if API is offline
+          });
+      }
     },
-    [invoices, payments.length, appendAudit]
+    [invoices, payments.length, accessToken, appendAudit]
   );
 
   const postJournalEntry = useCallback(
@@ -447,8 +552,16 @@ export function ErpProvider({
           return { ...p, status: nextStatus, closedBy: actorName };
         })
       );
+
+      if (isLiveApiToken(accessToken)) {
+        void apiRequest<FinancialPeriod>(`/finance/periods/${periodId}/lock`, accessToken, {
+          method: "PATCH",
+        }).catch(() => {
+          // Retain optimistic state if API is offline
+        });
+      }
     },
-    [authenticatedUser, role, appendAudit]
+    [authenticatedUser, role, accessToken, appendAudit]
   );
 
   const resolveApproval = useCallback(
@@ -465,8 +578,17 @@ export function ErpProvider({
         );
         appendAudit("Governance", `${decision} Request`, target.reference, target.summary);
       }
+
+      if (isLiveApiToken(accessToken)) {
+        void apiRequest<ApprovalItem>(`/approvals/${approvalId}/decision`, accessToken, {
+          method: "POST",
+          body: JSON.stringify({ decision }),
+        }).catch(() => {
+          // Retain optimistic state if API is offline
+        });
+      }
     },
-    [approvals, appendAudit]
+    [approvals, accessToken, appendAudit]
   );
 
   const markAllNotificationsRead = useCallback(() => {

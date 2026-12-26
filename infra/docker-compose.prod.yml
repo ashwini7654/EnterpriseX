@@ -1,3 +1,7 @@
+volumes:
+  caddy_data:
+  caddy_config:
+
 services:
   postgres:
     ports: !reset []
@@ -8,10 +12,37 @@ services:
     restart: unless-stopped
 
   finance-service:
+    ports: !reset []
     restart: unless-stopped
 
   api:
+    ports: !reset []
     restart: unless-stopped
 
   web:
+    ports: !reset []
     restart: unless-stopped
+
+  worker:
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      ERP_DOMAIN: ${ERP_DOMAIN:-localhost}
+      TLS_EMAIL: ${TLS_EMAIL:-ops@enterprisex.example}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      web:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+    networks:
+      - enterprisex-net

@@ -15,6 +15,7 @@ import {
   RotateCcw,
 } from "lucide-react";
 import { useErp } from "@/context/ErpContext";
+import { apiRequest, isLiveApiToken } from "@/lib/api-client";
 import { getModuleFromPath } from "@/lib/rbac";
 import { cn } from "@/lib/utils";
 
@@ -62,6 +63,7 @@ export function AiCopilotDrawer() {
     setAiEnabled,
     aiSimulateError,
     setAiSimulateError,
+    accessToken,
     role,
     purchaseOrders,
     approvals,
@@ -92,10 +94,12 @@ export function AiCopilotDrawer() {
   const [noteDraft, setNoteDraft] = useState("");
 
   const streamTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const abortControllerRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     return () => {
       if (streamTimerRef.current) clearInterval(streamTimerRef.current);
+      if (abortControllerRef.current) abortControllerRef.current.abort();
     };
   }, []);
 
@@ -152,6 +156,29 @@ export function AiCopilotDrawer() {
     };
   };
 
+  const streamAnswer = (assistantId: string, fullAnswer: string, sources: string[]) => {
+    setMessages((prev) => [
+      ...prev,
+      { id: assistantId, role: "assistant", content: "", sources, feedback: null },
+    ]);
+
+    const words = fullAnswer.split(" ");
+    let idx = 0;
+
+    streamTimerRef.current = setInterval(() => {
+      idx += 3;
+      const chunk = words.slice(0, idx).join(" ");
+      setMessages((prev) =>
+        prev.map((m) => (m.id === assistantId ? { ...m, content: chunk } : m))
+      );
+      if (idx >= words.length) {
+        if (streamTimerRef.current) clearInterval(streamTimerRef.current);
+        streamTimerRef.current = null;
+        setIsStreaming(false);
+      }
+    }, 45);
+  };
+
   const handleSend = (promptOverride?: string) => {
     const text = (promptOverride ?? input).trim();
     if (!text || isStreaming) return;
@@ -176,32 +203,57 @@ export function AiCopilotDrawer() {
     }
 
     setIsStreaming(true);
-    const { text: fullAnswer, sources } = buildMockAnswer(text);
     const assistantId = `a-${Date.now()}`;
 
-    setMessages((prev) => [
-      ...prev,
-      { id: assistantId, role: "assistant", content: "", sources, feedback: null },
-    ]);
+    if (isLiveApiToken(accessToken)) {
+      const controller = new AbortController();
+      abortControllerRef.current = controller;
+      const supportedMod = [
+        "dashboard",
+        "procurement",
+        "inventory",
+        "sales",
+        "finance",
+        "approvals",
+        "reports",
+      ].includes(currentMod)
+        ? currentMod
+        : "dashboard";
 
-    const words = fullAnswer.split(" ");
-    let idx = 0;
+      void apiRequest<{ answer: string; citations: string[] }>(
+        "/ai/assist",
+        accessToken,
+        {
+          method: "POST",
+          signal: controller.signal,
+          body: JSON.stringify({ query: text, module: supportedMod }),
+        }
+      )
+        .then((res) => {
+          abortControllerRef.current = null;
+          streamAnswer(assistantId, res.answer, res.citations);
+        })
+        .catch((err) => {
+          abortControllerRef.current = null;
+          if (err instanceof Error && err.name === "AbortError") {
+            setIsStreaming(false);
+            return;
+          }
+          const fallback = buildMockAnswer(text);
+          streamAnswer(assistantId, fallback.text, fallback.sources);
+        });
+      return;
+    }
 
-    streamTimerRef.current = setInterval(() => {
-      idx += 3;
-      const chunk = words.slice(0, idx).join(" ");
-      setMessages((prev) =>
-        prev.map((m) => (m.id === assistantId ? { ...m, content: chunk } : m))
-      );
-      if (idx >= words.length) {
-        if (streamTimerRef.current) clearInterval(streamTimerRef.current);
-        streamTimerRef.current = null;
-        setIsStreaming(false);
-      }
-    }, 45);
+    const { text: fullAnswer, sources } = buildMockAnswer(text);
+    streamAnswer(assistantId, fullAnswer, sources);
   };
 
   const handleCancelStream = () => {
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      abortControllerRef.current = null;
+    }
     if (streamTimerRef.current) {
       clearInterval(streamTimerRef.current);
       streamTimerRef.current = null;

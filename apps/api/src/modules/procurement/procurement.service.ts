@@ -11,9 +11,10 @@ import {
 } from "./procurement.repository";
 
 export const procurementService = {
-  listVendors(query: Partial<PaginationQuery>) {
+  async listVendors(query: Partial<PaginationQuery>) {
+    const vendors = await procurementRepository.listVendors();
     return paginateAndFilter(
-      procurementRepository.listVendors(),
+      vendors,
       query,
       (v, q) =>
         v.name.toLowerCase().includes(q) ||
@@ -23,8 +24,8 @@ export const procurementService = {
     );
   },
 
-  createVendor(input: CreateVendorInput): Vendor {
-    const current = procurementRepository.listVendors();
+  async createVendor(input: CreateVendorInput): Promise<Vendor> {
+    const current = await procurementRepository.listVendors();
     const vendor: Vendor = {
       id: `v-${Date.now()}`,
       code: `VND-${1001 + current.length}`,
@@ -40,9 +41,10 @@ export const procurementService = {
     return procurementRepository.createVendor(vendor);
   },
 
-  listPurchaseOrders(query: Partial<PaginationQuery>) {
+  async listPurchaseOrders(query: Partial<PaginationQuery>) {
+    const orders = await procurementRepository.listPurchaseOrders();
     return paginateAndFilter(
-      procurementRepository.listPurchaseOrders(),
+      orders,
       query,
       (po, q) =>
         po.poNumber.toLowerCase().includes(q) ||
@@ -51,16 +53,16 @@ export const procurementService = {
     );
   },
 
-  getPurchaseOrderById(id: string): PurchaseOrder {
-    const po = procurementRepository.findPoById(id);
+  async getPurchaseOrderById(id: string): Promise<PurchaseOrder> {
+    const po = await procurementRepository.findPoById(id);
     if (!po) {
       throw new AppError(404, "PO_NOT_FOUND", `Purchase Order ${id} not found`);
     }
     return po;
   },
 
-  createPurchaseOrder(input: CreatePurchaseOrderInput): PurchaseOrder {
-    const vendor = procurementRepository.findVendorById(input.vendorId);
+  async createPurchaseOrder(input: CreatePurchaseOrderInput): Promise<PurchaseOrder> {
+    const vendor = await procurementRepository.findVendorById(input.vendorId);
     if (!vendor) {
       throw new AppError(
         404,
@@ -68,7 +70,7 @@ export const procurementService = {
         `Vendor ${input.vendorId} not found`
       );
     }
-    const current = procurementRepository.listPurchaseOrders();
+    const current = await procurementRepository.listPurchaseOrders();
     const totalAmount = input.lines.reduce(
       (sum, l) => sum + l.qty * l.unitPrice,
       0
@@ -91,9 +93,10 @@ export const procurementService = {
     return procurementRepository.createPurchaseOrder(po);
   },
 
-  listGoodsReceipts(query: Partial<PaginationQuery>) {
+  async listGoodsReceipts(query: Partial<PaginationQuery>) {
+    const receipts = await procurementRepository.listGoodsReceipts();
     return paginateAndFilter(
-      procurementRepository.listGoodsReceipts(),
+      receipts,
       query,
       (g, q) =>
         g.grnNumber.toLowerCase().includes(q) ||

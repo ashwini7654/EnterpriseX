@@ -5,28 +5,32 @@ import { financeRepository } from "../finance/finance.repository";
 import { approvalsRepository } from "../approvals/approvals.repository";
 
 export const reportingService = {
-  getExecutiveKpis() {
-    const pos = procurementRepository.listPurchaseOrders();
+  async getExecutiveKpis() {
+    const [pos, warehouses, invoices, accounts, approvals] = await Promise.all([
+      procurementRepository.listPurchaseOrders(),
+      inventoryRepository.listWarehouses(),
+      invoicingRepository.listInvoices(),
+      financeRepository.listAccounts(),
+      approvalsRepository.listAll(),
+    ]);
+
     const openPoTotal = pos
       .filter((p) => p.status !== "Cancelled" && p.status !== "Paid")
       .reduce((sum, p) => sum + p.totalAmount, 0);
 
-    const warehouses = inventoryRepository.listWarehouses();
     const inventoryValue = warehouses.reduce((sum, w) => sum + w.totalValue, 0);
 
-    const invoices = invoicingRepository.listInvoices();
     const arOutstanding = invoices.reduce(
       (sum, i) => sum + (i.amount - i.paidAmount),
       0
     );
 
-    const accounts = financeRepository.listAccounts();
     const cashAccount = accounts.find((a) => a.code === "1100");
     const apAccount = accounts.find((a) => a.code === "2100");
 
-    const pendingApprovals = approvalsRepository
-      .listAll()
-      .filter((a) => a.status === "Pending Approval").length;
+    const pendingApprovals = approvals.filter(
+      (a) => a.status === "Pending Approval"
+    ).length;
 
     return {
       cashPosition: cashAccount?.balance ?? 2840000,
@@ -41,25 +45,49 @@ export const reportingService = {
     };
   },
 
-  getCrossModuleSummary() {
+  async getCrossModuleSummary() {
+    const [
+      vendors,
+      purchaseOrders,
+      goodsReceipts,
+      warehouses,
+      movements,
+      invoices,
+      payments,
+      accounts,
+      journalEntries,
+      periods,
+    ] = await Promise.all([
+      procurementRepository.listVendors(),
+      procurementRepository.listPurchaseOrders(),
+      procurementRepository.listGoodsReceipts(),
+      inventoryRepository.listWarehouses(),
+      inventoryRepository.listMovements(),
+      invoicingRepository.listInvoices(),
+      invoicingRepository.listPayments(),
+      financeRepository.listAccounts(),
+      financeRepository.listJournalEntries(),
+      financeRepository.listPeriods(),
+    ]);
+
     return {
       procurement: {
-        vendors: procurementRepository.listVendors().length,
-        purchaseOrders: procurementRepository.listPurchaseOrders().length,
-        goodsReceipts: procurementRepository.listGoodsReceipts().length,
+        vendors: vendors.length,
+        purchaseOrders: purchaseOrders.length,
+        goodsReceipts: goodsReceipts.length,
       },
       inventory: {
-        warehouses: inventoryRepository.listWarehouses().length,
-        movements: inventoryRepository.listMovements().length,
+        warehouses: warehouses.length,
+        movements: movements.length,
       },
       invoicing: {
-        invoices: invoicingRepository.listInvoices().length,
-        payments: invoicingRepository.listPayments().length,
+        invoices: invoices.length,
+        payments: payments.length,
       },
       finance: {
-        accounts: financeRepository.listAccounts().length,
-        journalEntries: financeRepository.listJournalEntries().length,
-        periods: financeRepository.listPeriods().length,
+        accounts: accounts.length,
+        journalEntries: journalEntries.length,
+        periods: periods.length,
       },
     };
   },

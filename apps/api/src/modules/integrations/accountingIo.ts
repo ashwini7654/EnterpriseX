@@ -21,9 +21,9 @@ export const accountingImportSchema = z.object({
 });
 
 export const accountingIo = {
-  exportData(target: "journals" | "chart_of_accounts", format: "json" | "csv"): string {
+  async exportData(target: "journals" | "chart_of_accounts", format: "json" | "csv"): Promise<string> {
     if (target === "chart_of_accounts") {
-      const accounts = financeRepository.listAccounts();
+      const accounts = await financeRepository.listAccounts();
       if (format === "json") {
         return JSON.stringify(accounts);
       }
@@ -32,7 +32,7 @@ export const accountingIo = {
       return [header, ...rows].join("\n");
     }
 
-    const entries = financeRepository.listJournalEntries();
+    const entries = await financeRepository.listJournalEntries();
     if (format === "json") {
       return JSON.stringify(entries);
     }
@@ -43,7 +43,7 @@ export const accountingIo = {
     return [header, ...rows].join("\n");
   },
 
-  importJournals(format: "json" | "csv", rawPayload: string) {
+  async importJournals(format: "json" | "csv", rawPayload: string) {
     let rawRows: unknown[] = [];
 
     if (format === "json") {
@@ -92,19 +92,21 @@ export const accountingIo = {
       return res.data;
     });
 
-    const created = validated.map((r) =>
-      financeRepository.createJournalEntry({
-        id: `je-imp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        entryNumber: r.entryNumber,
-        date: new Date().toISOString().slice(0, 10),
-        memo: r.memo,
-        sourceModule: "Manual GL",
-        status: "Posted",
-        lines: [
-          { accountCode: r.debitAccount, accountName: r.debitAccount, debit: r.amount, credit: 0 },
-          { accountCode: r.creditAccount, accountName: r.creditAccount, debit: 0, credit: r.amount },
-        ],
-      })
+    const created = await Promise.all(
+      validated.map((r) =>
+        financeRepository.createJournalEntry({
+          id: `je-imp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          entryNumber: r.entryNumber,
+          date: new Date().toISOString().slice(0, 10),
+          memo: r.memo,
+          sourceModule: "Manual GL",
+          status: "Posted",
+          lines: [
+            { accountCode: r.debitAccount, accountName: r.debitAccount, debit: r.amount, credit: 0 },
+            { accountCode: r.creditAccount, accountName: r.creditAccount, debit: 0, credit: r.amount },
+          ],
+        })
+      )
     );
 
     return { importedCount: created.length, entries: created };

@@ -18,6 +18,7 @@ const envSchema = z.object({
     .default("development"),
   CORS_ORIGIN: z.string().default("http://localhost:3000"),
   DATABASE_URL: z.string().optional().default(""),
+  REDIS_URL: z.string().optional().default(""),
   JWT_SECRET: z
     .string()
     .min(16)

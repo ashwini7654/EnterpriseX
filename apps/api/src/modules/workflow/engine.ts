@@ -93,7 +93,7 @@ export class P2pWorkflowEngine {
     wf.updatedAt = new Date().toISOString();
   }
 
-  compensate(id: string, reason = "Manual or automatic downstream failure"): P2pWorkflowInstance {
+  async compensate(id: string, reason = "Manual or automatic downstream failure"): Promise<P2pWorkflowInstance> {
     const wf = this.getWorkflow(id);
     if (wf.state === "COMPENSATED") {
       return wf;
@@ -102,7 +102,7 @@ export class P2pWorkflowEngine {
     wf.state = "COMPENSATING";
     // Reverse in reverse order: journal -> stock
     if (wf.journalEntryId) {
-      financeRepository.createJournalEntry({
+      await financeRepository.createJournalEntry({
         id: `je-rev-${Date.now()}`,
         entryNumber: `JE-REV-${Date.now().toString().slice(-4)}`,
         date: new Date().toISOString().slice(0, 10),
@@ -119,7 +119,7 @@ export class P2pWorkflowEngine {
     }
 
     if (wf.stockMovementId) {
-      inventoryRepository.addMovement({
+      await inventoryRepository.addMovement({
         id: `sm-rev-${Date.now()}`,
         date: new Date().toISOString().slice(0, 10),
         sku: wf.sku,
@@ -141,7 +141,7 @@ export class P2pWorkflowEngine {
     return wf;
   }
 
-  advance(id: string, opts: AdvanceP2pOptions): P2pWorkflowInstance {
+  async advance(id: string, opts: AdvanceP2pOptions): Promise<P2pWorkflowInstance> {
     const wf = this.getWorkflow(id);
     if (wf.state === "COMPLETED" || wf.state === "COMPENSATED") {
       return wf;
@@ -209,7 +209,7 @@ export class P2pWorkflowEngine {
 
     // Step 4: Stock Posting
     if (wf.state === "INVOICE_MATCHED") {
-      const movement = inventoryRepository.addMovement({
+      const movement = await inventoryRepository.addMovement({
         id: `sm-wf-${Date.now()}`,
         date: new Date().toISOString().slice(0, 10),
         sku: wf.sku,
@@ -235,10 +235,10 @@ export class P2pWorkflowEngine {
           "failed",
           "Simulated downstream ledger failure; triggering compensation"
         );
-        return this.compensate(wf.id, "Journal posting failure");
+        return await this.compensate(wf.id, "Journal posting failure");
       }
 
-      const je = financeRepository.createJournalEntry({
+      const je = await financeRepository.createJournalEntry({
         id: `je-wf-${Date.now()}`,
         entryNumber: `JE-P2P-${Date.now().toString().slice(-4)}`,
         date: new Date().toISOString().slice(0, 10),

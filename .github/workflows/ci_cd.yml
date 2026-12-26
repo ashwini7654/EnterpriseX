@@ -1,4 +1,4 @@
-name: EnterpriseX CI Quality Gates
+name: EnterpriseX CI/CD Pipeline
 
 on:
   pull_request:
@@ -76,3 +76,56 @@ jobs:
             echo "Error: secret .env file tracked in git!"
             exit 1
           fi
+
+  e2e-quality:
+    name: Playwright E2E Quality Gate
+    runs-on: ubuntu-latest
+    needs: [api-quality, web-quality]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+      - run: npm ci
+      - run: npm run build:api
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+
+  deploy-production:
+    name: Deploy to EC2 Production
+    runs-on: ubuntu-latest
+    needs:
+      - api-quality
+      - web-quality
+      - finance-service-quality
+      - ai-eval-gate
+      - infra-validation
+      - e2e-quality
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    steps:
+      - name: Deploy via SSH to EC2 multi-app host
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USER: ${{ secrets.EC2_USER }}
+          EC2_SSH_PRIVATE_KEY: ${{ secrets.EC2_SSH_PRIVATE_KEY }}
+          APP_URL: ${{ vars.APP_URL || 'https://enterprisex.gatego.in' }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$EC2_SSH_PRIVATE_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=accept-new "${EC2_USER}@${EC2_HOST}" << 'REMOTE'
+            set -euo pipefail
+            cd /srv/apps/enterprisex
+            git fetch origin main
+            git reset --hard origin/main
+            docker compose -p enterprisex --env-file .env -f infra/docker-compose.ec2.yml up -d --build --remove-orphans
+          REMOTE
+          rm -f ~/.ssh/deploy_key
+      - name: Verify live HTTPS health endpoint
+        env:
+          APP_URL: ${{ vars.APP_URL || 'https://enterprisex.gatego.in' }}
+        run: |
+          sleep 5
+          curl -fsS "${APP_URL}/health"
+          curl -fsS "${APP_URL}/ready"

@@ -3,44 +3,60 @@ import { paginationQuerySchema } from "../../lib/pagination";
 import { procurementService } from "./procurement.service";
 
 export const procurementController = {
-  listVendors(req: Request, res: Response) {
-    const query = paginationQuerySchema.parse(req.query);
-    const result = procurementService.listVendors(query);
-    res.json({ success: true, ...result, requestId: req.requestId });
-  },
-
-  createVendor(req: Request, res: Response) {
-    const created = procurementService.createVendor(req.body);
-    res.status(201).json({ success: true, data: created, requestId: req.requestId });
-  },
-
-  listPurchaseOrders(req: Request, res: Response) {
-    const query = paginationQuerySchema.parse(req.query);
-    const result = procurementService.listPurchaseOrders(query);
-    res.json({ success: true, ...result, requestId: req.requestId });
-  },
-
-  getPurchaseOrder(req: Request, res: Response, next: NextFunction) {
+  async listVendors(req: Request, res: Response, next: NextFunction) {
     try {
-      const po = procurementService.getPurchaseOrderById(String(req.params.id));
-      res.json({ success: true, data: po, requestId: req.requestId });
+      const query = paginationQuerySchema.parse(req.query);
+      const result = await procurementService.listVendors(query);
+      res.json({ success: true, ...result, requestId: req.requestId });
     } catch (err) {
       next(err);
     }
   },
 
-  createPurchaseOrder(req: Request, res: Response, next: NextFunction) {
+  async createVendor(req: Request, res: Response, next: NextFunction) {
     try {
-      const created = procurementService.createPurchaseOrder(req.body);
+      const created = await procurementService.createVendor(req.body);
       res.status(201).json({ success: true, data: created, requestId: req.requestId });
     } catch (err) {
       next(err);
     }
   },
 
-  listGoodsReceipts(req: Request, res: Response) {
-    const query = paginationQuerySchema.parse(req.query);
-    const result = procurementService.listGoodsReceipts(query);
-    res.json({ success: true, ...result, requestId: req.requestId });
+  async listPurchaseOrders(req: Request, res: Response, next: NextFunction) {
+    try {
+      const query = paginationQuerySchema.parse(req.query);
+      const result = await procurementService.listPurchaseOrders(query);
+      res.json({ success: true, ...result, requestId: req.requestId });
+    } catch (err) {
+      next(err);
+    }
+  },
+
+  async getPurchaseOrder(req: Request, res: Response, next: NextFunction) {
+    try {
+      const po = await procurementService.getPurchaseOrderById(String(req.params.id));
+      res.json({ success: true, data: po, requestId: req.requestId });
+    } catch (err) {
+      next(err);
+    }
+  },
+
+  async createPurchaseOrder(req: Request, res: Response, next: NextFunction) {
+    try {
+      const created = await procurementService.createPurchaseOrder(req.body);
+      res.status(201).json({ success: true, data: created, requestId: req.requestId });
+    } catch (err) {
+      next(err);
+    }
+  },
+
+  async listGoodsReceipts(req: Request, res: Response, next: NextFunction) {
+    try {
+      const query = paginationQuerySchema.parse(req.query);
+      const result = await procurementService.listGoodsReceipts(query);
+      res.json({ success: true, ...result, requestId: req.requestId });
+    } catch (err) {
+      next(err);
+    }
   },
 };

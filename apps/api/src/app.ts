@@ -25,6 +25,7 @@ import { workflowRouter } from "./modules/workflow/routes";
 import { agentRouter } from "./modules/agent/routes";
 import { integrationsRouter } from "./modules/integrations/routes";
 import { mcpRouter } from "./modules/mcp/routes";
+import { jobsRouter } from "./modules/jobs/routes";
 
 export function createApp() {
   const app = express();
@@ -98,6 +99,7 @@ export function createApp() {
   app.use("/api/v1/agent", agentRouter);
   app.use("/api/v1/integrations", integrationsRouter);
   app.use("/api/v1/mcp", mcpRouter);
+  app.use("/api/v1/jobs", jobsRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

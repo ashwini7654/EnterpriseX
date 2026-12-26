@@ -1,4 +1,5 @@
 import { createHash } from "crypto";
+import { dbManager } from "./client";
 
 export const DEFAULT_EMBEDDING_DIM = 1536;
 
@@ -121,8 +122,90 @@ export class PgVectorRetrievalService {
   ) {}
 
   async upsertDocument(input: AiDocumentInput): Promise<{ reindexed: boolean; chunkCount: number }> {
-    const docKey = `${input.tenantId}::${input.sourceType}::${input.sourceId}`;
     const contentHash = computeContentHash(input.content);
+
+    if (dbManager.isConfigured()) {
+      return dbManager.withTransaction(async (tx) => {
+        const existingRes = await tx.query<{ id: string; content_hash: string }>(
+          `SELECT id::text, content_hash
+           FROM ai_documents
+           WHERE tenant_id = $1::uuid AND source_type = $2 AND source_id = $3
+           LIMIT 1
+           FOR UPDATE`,
+          [input.tenantId, input.sourceType, input.sourceId]
+        );
+        const existing = existingRes.rows[0];
+        if (existing && existing.content_hash.trim() === contentHash) {
+          const countRes = await tx.query<{ cnt: string }>(
+            `SELECT COUNT(*)::text AS cnt FROM ai_document_chunks WHERE document_id = $1::uuid`,
+            [existing.id]
+          );
+          return { reindexed: false, chunkCount: Number(countRes.rows[0]?.cnt ?? 0) };
+        }
+
+        const docRes = await tx.query<{ id: string }>(
+          `INSERT INTO ai_documents
+             (tenant_id, source_type, source_id, source_ref, title, allowed_roles, access_scope, embedding_version, content_hash, retention_until)
+           VALUES ($1::uuid, $2, $3, $4, $5, $6::text[], $7, $8, $9, $10::timestamptz)
+           ON CONFLICT (tenant_id, source_type, source_id)
+           DO UPDATE SET
+             source_ref = EXCLUDED.source_ref,
+             title = EXCLUDED.title,
+             allowed_roles = EXCLUDED.allowed_roles,
+             access_scope = EXCLUDED.access_scope,
+             embedding_version = EXCLUDED.embedding_version,
+             content_hash = EXCLUDED.content_hash,
+             retention_until = EXCLUDED.retention_until,
+             deleted_at = NULL,
+             revoked_at = NULL,
+             updated_at = NOW()
+           RETURNING id::text`,
+          [
+            input.tenantId,
+            input.sourceType,
+            input.sourceId,
+            input.sourceRef,
+            input.title,
+            input.allowedRoles,
+            input.accessScope ?? "tenant_restricted",
+            this.embedder.version,
+            contentHash,
+            input.retentionUntil ?? null,
+          ]
+        );
+        const documentId = docRes.rows[0].id;
+        await tx.query(`DELETE FROM ai_document_chunks WHERE document_id = $1::uuid`, [documentId]);
+
+        const textChunks = chunkText(input.content);
+        for (let i = 0; i < textChunks.length; i++) {
+          const embedding = await this.embedder.embed(textChunks[i]);
+          const vecLiteral = `[${embedding.join(",")}]`;
+          await tx.query(
+            `INSERT INTO ai_document_chunks
+               (document_id, tenant_id, chunk_index, content, allowed_roles, access_scope, source_type, source_id, source_ref, embedding_version, content_hash, embedding, retention_until)
+             VALUES ($1::uuid, $2::uuid, $3, $4, $5::text[], $6, $7, $8, $9, $10, $11, $12::vector, $13::timestamptz)`,
+            [
+              documentId,
+              input.tenantId,
+              i,
+              textChunks[i],
+              input.allowedRoles,
+              input.accessScope ?? "tenant_restricted",
+              input.sourceType,
+              input.sourceId,
+              input.sourceRef,
+              this.embedder.version,
+              contentHash,
+              vecLiteral,
+              input.retentionUntil ?? null,
+            ]
+          );
+        }
+        return { reindexed: true, chunkCount: textChunks.length };
+      });
+    }
+
+    const docKey = `${input.tenantId}::${input.sourceType}::${input.sourceId}`;
     const existing = this.documents.get(docKey);
 
     if (existing && existing.contentHash === contentHash) {
@@ -162,7 +245,19 @@ export class PgVectorRetrievalService {
     return { reindexed: true, chunkCount: textChunks.length };
   }
 
-  softDeleteDocument(tenantId: string, sourceType: string, sourceId: string): void {
+  async softDeleteDocument(tenantId: string, sourceType: string, sourceId: string): Promise<void> {
+    if (dbManager.isConfigured()) {
+      const pool = dbManager.getPool();
+      await pool.query(
+        `UPDATE ai_documents SET deleted_at = NOW() WHERE tenant_id = $1::uuid AND source_type = $2 AND source_id = $3`,
+        [tenantId, sourceType, sourceId]
+      );
+      await pool.query(
+        `UPDATE ai_document_chunks SET deleted_at = NOW() WHERE tenant_id = $1::uuid AND source_type = $2 AND source_id = $3`,
+        [tenantId, sourceType, sourceId]
+      );
+      return;
+    }
     const now = new Date().toISOString();
     this.chunks = this.chunks.map((c) =>
       c.tenantId === tenantId && c.sourceType === sourceType && c.sourceId === sourceId
@@ -171,7 +266,19 @@ export class PgVectorRetrievalService {
     );
   }
 
-  revokeDocument(tenantId: string, sourceType: string, sourceId: string): void {
+  async revokeDocument(tenantId: string, sourceType: string, sourceId: string): Promise<void> {
+    if (dbManager.isConfigured()) {
+      const pool = dbManager.getPool();
+      await pool.query(
+        `UPDATE ai_documents SET revoked_at = NOW() WHERE tenant_id = $1::uuid AND source_type = $2 AND source_id = $3`,
+        [tenantId, sourceType, sourceId]
+      );
+      await pool.query(
+        `UPDATE ai_document_chunks SET revoked_at = NOW() WHERE tenant_id = $1::uuid AND source_type = $2 AND source_id = $3`,
+        [tenantId, sourceType, sourceId]
+      );
+      return;
+    }
     const now = new Date().toISOString();
     this.chunks = this.chunks.map((c) =>
       c.tenantId === tenantId && c.sourceType === sourceType && c.sourceId === sourceId
@@ -186,8 +293,67 @@ export class PgVectorRetrievalService {
     }
 
     const queryVec = await this.embedder.embed(params.query);
-    const now = Date.now();
     const topK = params.topK ?? 5;
+
+    if (dbManager.isConfigured()) {
+      const pool = dbManager.getPool();
+      const vecLiteral = `[${queryVec.join(",")}]`;
+      const { rows } = await pool.query<{
+        id: string;
+        document_id: string;
+        tenant_id: string;
+        chunk_index: number;
+        content: string;
+        allowed_roles: string[];
+        access_scope: string;
+        source_type: string;
+        source_id: string;
+        source_ref: string;
+        embedding_version: string;
+        content_hash: string;
+        retention_until: Date | null;
+        deleted_at: Date | null;
+        revoked_at: Date | null;
+        score: number;
+      }>(
+        `SELECT id::text, document_id::text, tenant_id::text, chunk_index, content,
+                allowed_roles, access_scope, source_type, source_id, source_ref,
+                embedding_version, content_hash, retention_until, deleted_at, revoked_at,
+                (1 - (embedding <=> $3::vector))::float AS score
+         FROM ai_document_chunks
+         WHERE tenant_id = $1::uuid
+           AND allowed_roles && ARRAY[$2]::text[]
+           AND deleted_at IS NULL
+           AND revoked_at IS NULL
+           AND (retention_until IS NULL OR retention_until >= NOW())
+         ORDER BY embedding <=> $3::vector ASC
+         LIMIT $4`,
+        [params.tenantId, params.role, vecLiteral, topK]
+      );
+      return rows.map((r) => ({
+        chunk: {
+          id: r.id,
+          documentId: r.document_id,
+          tenantId: r.tenant_id,
+          chunkIndex: r.chunk_index,
+          content: r.content,
+          allowedRoles: r.allowed_roles,
+          accessScope: r.access_scope,
+          sourceType: r.source_type,
+          sourceId: r.source_id,
+          sourceRef: r.source_ref,
+          embeddingVersion: r.embedding_version,
+          contentHash: r.content_hash,
+          embedding: [],
+          retentionUntil: r.retention_until ? new Date(r.retention_until).toISOString() : null,
+          deletedAt: r.deleted_at ? new Date(r.deleted_at).toISOString() : null,
+          revokedAt: r.revoked_at ? new Date(r.revoked_at).toISOString() : null,
+        },
+        score: r.score,
+      }));
+    }
+
+    const now = Date.now();
 
     const authorized = this.chunks.filter((chunk) => {
       if (chunk.tenantId !== params.tenantId) return false;

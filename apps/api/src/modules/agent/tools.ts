@@ -33,11 +33,11 @@ const TOOL_REQUIRED_PERMISSION: Record<AgentToolName, [string, string]> = {
   propose_posting: ["approvals", "decide"],
 };
 
-export function executeAgentTool(
+export async function executeAgentTool(
   toolName: AgentToolName,
   rawArgs: unknown,
   role: ErpRoleKey
-): Record<string, unknown> {
+): Promise<Record<string, unknown>> {
   const perm = TOOL_REQUIRED_PERMISSION[toolName];
   if (!perm) {
     throw new AppError(403, "TOOL_NOT_ALLOWLISTED", `Tool ${toolName} is not allowlisted`);
@@ -55,7 +55,7 @@ export function executeAgentTool(
   switch (toolName) {
     case "lookup_po": {
       const args = lookupPoArgsSchema.parse(rawArgs);
-      const po = procurementRepository.findPoById(args.poNumber);
+      const po = await procurementRepository.findPoById(args.poNumber);
       return {
         found: Boolean(po),
         poNumber: args.poNumber,

@@ -70,13 +70,17 @@ integrationsRouter.post(
   requireAuth,
   requirePermission("finance", "read"),
   validateRequest({ body: accountingExportSchema }),
-  (req: Request, res: Response) => {
-    const content = accountingIo.exportData(req.body.target, req.body.format);
-    res.json({
-      success: true,
-      data: { format: req.body.format, content },
-      requestId: req.requestId,
-    });
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const content = await accountingIo.exportData(req.body.target, req.body.format);
+      res.json({
+        success: true,
+        data: { format: req.body.format, content },
+        requestId: req.requestId,
+      });
+    } catch (err) {
+      next(err);
+    }
   }
 );
 
@@ -85,9 +89,9 @@ integrationsRouter.post(
   requireAuth,
   requirePermission("finance", "write"),
   validateRequest({ body: accountingImportSchema }),
-  (req: Request, res: Response, next: NextFunction) => {
+  async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const result = accountingIo.importJournals(req.body.format, req.body.payload);
+      const result = await accountingIo.importJournals(req.body.format, req.body.payload);
       res.status(201).json({ success: true, data: result, requestId: req.requestId });
     } catch (err) {
       next(err);

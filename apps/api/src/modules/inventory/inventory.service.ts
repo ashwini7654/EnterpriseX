@@ -3,9 +3,10 @@ import { CreateStockMovementInput } from "./inventory.schema";
 import { inventoryRepository, StockMovement } from "./inventory.repository";
 
 export const inventoryService = {
-  listWarehouses(query: Partial<PaginationQuery>) {
+  async listWarehouses(query: Partial<PaginationQuery>) {
+    const warehouses = await inventoryRepository.listWarehouses();
     return paginateAndFilter(
-      inventoryRepository.listWarehouses(),
+      warehouses,
       query,
       (w, q) =>
         w.code.toLowerCase().includes(q) ||
@@ -15,9 +16,10 @@ export const inventoryService = {
     );
   },
 
-  listStockMovements(query: Partial<PaginationQuery>) {
+  async listStockMovements(query: Partial<PaginationQuery>) {
+    const movements = await inventoryRepository.listMovements();
     return paginateAndFilter(
-      inventoryRepository.listMovements(),
+      movements,
       query,
       (m, q) =>
         m.sku.toLowerCase().includes(q) ||
@@ -27,7 +29,7 @@ export const inventoryService = {
     );
   },
 
-  recordMovement(input: CreateStockMovementInput): StockMovement {
+  async recordMovement(input: CreateStockMovementInput): Promise<StockMovement> {
     const movement: StockMovement = {
       id: `sm-${Date.now()}`,
       date: new Date().toISOString().slice(0, 10),

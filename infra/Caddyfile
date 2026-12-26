@@ -1,0 +1,27 @@
+{
+  email {$TLS_EMAIL:ops@enterprisex.example}
+}
+
+{$ERP_DOMAIN:localhost} {
+  encode gzip zstd
+
+  @api path /api/* /health /ready /metrics
+  handle @api {
+    reverse_proxy api:4000
+  }
+
+  handle_path /finance-api/* {
+    reverse_proxy finance-service:8000
+  }
+
+  handle {
+    reverse_proxy web:3000
+  }
+
+  header {
+    Strict-Transport-Security "max-age=31536000; includeSubDomains"
+    X-Content-Type-Options "nosniff"
+    X-Frame-Options "DENY"
+    Referrer-Policy "strict-origin-when-cross-origin"
+  }
+}

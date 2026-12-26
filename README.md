@@ -1,64 +1,82 @@
 # EnterpriseX ERP
 
-EnterpriseX is an integrated **Finance, Procurement, Inventory & Sales** Enterprise Resource Planning (ERP) platform built as a modular monorepo.
+EnterpriseX is an integrated **Finance, Procurement, Inventory & Sales** Enterprise Resource Planning (ERP) platform built as a modular monorepo with bounded AI/agentic capabilities.
 
 ## Architecture Overview
 
 ```text
 enterprisex/
 ├── apps/
-│   ├── web/               # Next.js (App Router) ERP frontend, RBAC shell & AI Copilot
-│   ├── api/               # Core ERP API service (placeholder for Stage 2)
-│   └── finance-service/   # Dedicated Python/FastAPI double-entry ledger service (placeholder)
-├── infra/                 # Infrastructure, Docker Compose & deployment configs (placeholder)
-├── .env.example           # Safe environment variable template
-└── package.json           # Root npm workspaces configuration
+│   ├── web/               # Next.js (App Router) ERP frontend, RBAC shell & AI Copilot (:3000)
+│   ├── api/               # Express.js Core ERP API, BullMQ worker & AI/MCP orchestrator (:4000)
+│   └── finance-service/   # Python/FastAPI finance engine, analytics & retrieval service (:8000)
+├── infra/                 # PostgreSQL + pgvector migrations, Docker Compose & Caddy TLS proxy
+├── docs/                  # Architecture/ER diagrams, OpenAPI/Postman specs, security & ops runbooks
+├── prompts/               # Versioned prompts, agent graphs & golden evaluation datasets
+└── scripts/               # Prompt & AI harness evaluation scripts
 ```
 
-## Core ERP Modules
+See [docs/architecture.md](docs/architecture.md) for system architecture, database ER, P2P compensation, and AI sequence diagrams.
 
-- **Executive Overview (`/dashboard`)**: Real-time KPI strip (Cash Position, Open POs, Inventory Value, AR/AP Aging, Pending Approvals), Revenue vs. Procurement Spend analytics, and cross-module activity.
-- **Procurement (`/procurement/*`)**: Vendor directory, Purchase Order creation with line items & live totals, and Goods Receipt tracking.
-- **Inventory (`/inventory/*`)**: Multi-warehouse utilization cards and searchable Stock Movement Ledger (receipts, issues, adjustments, valuations).
-- **Sales (`/sales/*`)**: Order-to-cash tracker, Sales Invoices with 3-way matching indicators, and Payment recording.
-- **Finance (`/finance/*`)**: Hierarchical Chart of Accounts, balanced Debit/Credit Journal Entries, and Financial Period lock management.
-- **Governance (`/approvals`, `/reports`, `/audit-trail`, `/settings`)**: Interactive approval queue with role-based limits, financial/inventory reports, and searchable audit log timeline.
-- **AI-Assisted ERP Copilot**: Context-aware slide-over assistant with source references, feedback controls, and graceful offline degradation.
+## Core ERP Modules & Personas
 
-## Role-Based Access Control (RBAC)
+- **6 RBAC Personas:** `Procurement Officer`, `Warehouse Operator`, `Sales User`, `Finance Officer`, `Department Manager`, and `ERP Administrator`.
+- **Modules:** Executive Dashboard (`/dashboard`), Procurement (`/procurement/*`), Inventory (`/inventory/*`), Sales & Invoicing (`/sales/*`), Finance & GL (`/finance/*`), Approvals (`/approvals`), Reports (`/reports`), Audit Trail (`/audit-trail`), and AI Copilot.
 
-The frontend shell supports live role switching across 6 enterprise personas:
-1. `Procurement Officer`
-2. `Warehouse Operator`
-3. `Sales User`
-4. `Finance Officer`
-5. `Department Manager`
-6. `ERP Administrator`
+## Prerequisites & Local Setup
 
-## Local Setup
+- **Node.js** `>=20` (tested on Node 22) and **npm**
+- **Python** `>=3.11` (for `apps/finance-service`)
+- **Docker & Docker Compose** (for PostgreSQL 16 + pgvector and Redis 7)
 
 1. **Copy environment variables:**
    ```bash
    cp .env.example .env
+   cp infra/.env.example infra/.env
    ```
 
 2. **Install dependencies:**
    ```bash
-   npm install
+   npm ci
+   pip install -r apps/finance-service/requirements.txt
    ```
 
-3. **Run the frontend development server:**
+3. **Run database migrations (when `DATABASE_URL` is configured):**
    ```bash
-   npm run dev
+   npm run db:migrate
    ```
-   Open [http://localhost:3000](http://localhost:3000) in your browser.
 
-## Workspace Commands
+4. **Start services locally:**
+   ```bash
+   npm run dev:api      # Express API on :4000
+   npm run dev          # Next.js UI on :3000
+   uvicorn app.main:app --app-dir apps/finance-service --port 8000
+   ```
+
+5. **Run with Docker Compose:**
+   ```bash
+   docker compose -f infra/docker-compose.yml --env-file infra/.env.example up --build
+   # Production with Caddy HTTPS reverse proxy (internal DB/Redis ports unexposed):
+   docker compose -f infra/docker-compose.yml -f infra/docker-compose.prod.yml --env-file infra/.env.example up -d
+   ```
+
+## Testing & Quality Commands
 
 | Command | Description |
 | :--- | :--- |
-| `npm run dev` | Start the `apps/web` Next.js development server |
-| `npm run build` | Build `apps/web` for production |
-| `npm run typecheck` | Run TypeScript type checking across `apps/web` |
-| `npm run lint` | Run ESLint on `apps/web` |
-| `npm run test` | Run Vitest + React Testing Library test suite |
+| `npm run test` | Run `apps/web` Vitest + React Testing Library suite |
+| `npm run test:api` | Run `apps/api` Vitest + Supertest suite |
+| `npm run test:e2e` | Run Playwright E2E suite against live Next.js + Express |
+| `pytest -v apps/finance-service/tests` | Run Python finance, pipeline, analytics & retrieval tests |
+| `npm run eval:prompts` | Validate versioned prompt artifacts |
+| `npm run eval:harness` | Run 12-case AI safety & groundedness evaluation harness |
+| `npm run typecheck && npm run typecheck:api` | Run TypeScript type checks across web and API |
+| `npm run lint && npm run lint:api` | Run ESLint across web and API |
+
+## Documentation & Submission Evidence
+
+- [Architecture, ER & Sequence Diagrams](docs/architecture.md)
+- [OpenAPI 3.1 Specification](docs/api/openapi.yaml) & [Postman Collection](docs/api/enterprisex.postman_collection.json)
+- [AI Threat Model & Security Controls](docs/security/ai-threat-model.md)
+- [Observability, Backups & Production Readiness](docs/ops/production-readiness.md)
+- [Incident Simulation Playbooks](docs/ops/incidents/INC-01-llm-provider-outage.md)

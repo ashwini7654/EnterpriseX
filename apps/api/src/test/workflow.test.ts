@@ -55,7 +55,7 @@ describe("Cross-Module P2P Workflow Engine & Stateful Agent Orchestrator", () =>
   });
 
   it("executes compensating rollback on journal posting failure and ends in COMPENSATED", async () => {
-    const beforeMovements = inventoryRepository.listMovements().length;
+    const beforeMovements = (await inventoryRepository.listMovements()).length;
 
     const createRes = await request(app)
       .post("/api/v1/workflows/p2p")
@@ -83,7 +83,7 @@ describe("Cross-Module P2P Workflow Engine & Stateful Agent Orchestrator", () =>
     expect(advRes.body.data.compensatedActions[0]).toMatch(/^REVERSED_STOCK:/);
 
     // Stock ledger has both +2 receipt and -2 reversal, netting 0 net quantity change
-    const movements = inventoryRepository.listMovements();
+    const movements = await inventoryRepository.listMovements();
     expect(movements.length).toBe(beforeMovements + 2);
   });
 
@@ -145,7 +145,7 @@ describe("Cross-Module P2P Workflow Engine & Stateful Agent Orchestrator", () =>
     const orch = new AgentWorkflowOrchestrator();
 
     // 1. maxIterations bound
-    expect(() =>
+    await expect(
       orch.startRun({
         idempotencyKey: "idem-max-iter",
         tenantId: "tenant-alpha",
@@ -153,16 +153,16 @@ describe("Cross-Module P2P Workflow Engine & Stateful Agent Orchestrator", () =>
         role: "erp_admin",
         maxIterations: 2,
       })
-    ).toThrowError(/Exceeded maxIterations/);
+    ).rejects.toThrowError(/Exceeded maxIterations/);
 
     // 2. Unauthorized tool call rejected
-    expect(() =>
+    await expect(
       executeAgentTool(
         "propose_posting",
         { poNumber: "PO-2026-0841", amount: 1000 },
         "sales_user"
       )
-    ).toThrowError(/lacks approvals:decide/);
+    ).rejects.toThrowError(/lacks approvals:decide/);
 
     const unauthAgentRes = await request(app)
       .post("/api/v1/agent/p2p/run")
@@ -174,7 +174,7 @@ describe("Cross-Module P2P Workflow Engine & Stateful Agent Orchestrator", () =>
     expect(unauthAgentRes.status).toBe(403);
 
     // 3. AI_ENABLED=false degrades safely while manual P2P workflow keeps working
-    expect(() =>
+    await expect(
       orch.startRun({
         idempotencyKey: "idem-ai-off",
         tenantId: "tenant-alpha",
@@ -182,7 +182,7 @@ describe("Cross-Module P2P Workflow Engine & Stateful Agent Orchestrator", () =>
         role: "erp_admin",
         aiEnabledOverride: false,
       })
-    ).toThrowError(/disabled by feature flag/);
+    ).rejects.toThrowError(/disabled by feature flag/);
 
     const manualStillWorks = await request(app)
       .post("/api/v1/workflows/p2p")

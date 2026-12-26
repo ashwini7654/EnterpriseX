@@ -3,15 +3,19 @@ import { paginationQuerySchema } from "../../lib/pagination";
 import { approvalsService } from "./approvals.service";
 
 export const approvalsController = {
-  listApprovals(req: Request, res: Response) {
-    const query = paginationQuerySchema.parse(req.query);
-    const result = approvalsService.listApprovals(query);
-    res.json({ success: true, ...result, requestId: req.requestId });
+  async listApprovals(req: Request, res: Response, next: NextFunction) {
+    try {
+      const query = paginationQuerySchema.parse(req.query);
+      const result = await approvalsService.listApprovals(query);
+      res.json({ success: true, ...result, requestId: req.requestId });
+    } catch (err) {
+      next(err);
+    }
   },
 
-  resolveApproval(req: Request, res: Response, next: NextFunction) {
+  async resolveApproval(req: Request, res: Response, next: NextFunction) {
     try {
-      const updated = approvalsService.resolveApproval(
+      const updated = await approvalsService.resolveApproval(
         String(req.params.id),
         req.body,
         {

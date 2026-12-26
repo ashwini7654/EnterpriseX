@@ -8,9 +8,10 @@ import {
 } from "./finance.repository";
 
 export const financeService = {
-  listAccounts(query: Partial<PaginationQuery>) {
+  async listAccounts(query: Partial<PaginationQuery>) {
+    const accounts = await financeRepository.listAccounts();
     return paginateAndFilter(
-      financeRepository.listAccounts(),
+      accounts,
       query,
       (a, q) =>
         a.code.toLowerCase().includes(q) || a.name.toLowerCase().includes(q),
@@ -18,9 +19,10 @@ export const financeService = {
     );
   },
 
-  listJournalEntries(query: Partial<PaginationQuery>) {
+  async listJournalEntries(query: Partial<PaginationQuery>) {
+    const entries = await financeRepository.listJournalEntries();
     return paginateAndFilter(
-      financeRepository.listJournalEntries(),
+      entries,
       query,
       (je, q) =>
         je.entryNumber.toLowerCase().includes(q) ||
@@ -29,7 +31,7 @@ export const financeService = {
     );
   },
 
-  createJournalEntry(input: CreateJournalEntryInput): JournalEntry {
+  async createJournalEntry(input: CreateJournalEntryInput): Promise<JournalEntry> {
     const totalDebit = input.lines.reduce((s, l) => s + l.debit, 0);
     const totalCredit = input.lines.reduce((s, l) => s + l.credit, 0);
     if (Math.abs(totalDebit - totalCredit) > 0.001) {
@@ -40,7 +42,7 @@ export const financeService = {
       );
     }
 
-    const current = financeRepository.listJournalEntries();
+    const current = await financeRepository.listJournalEntries();
     const entry: JournalEntry = {
       id: `je-${Date.now()}`,
       entryNumber: `JE-2026-${3046 + current.length}`,
@@ -54,22 +56,11 @@ export const financeService = {
     return financeRepository.createJournalEntry(entry);
   },
 
-  listPeriods(): FinancialPeriod[] {
+  async listPeriods(): Promise<FinancialPeriod[]> {
     return financeRepository.listPeriods();
   },
 
-  togglePeriodLock(periodId: string): FinancialPeriod {
-    const period = financeRepository.findPeriodById(periodId);
-    if (!period) {
-      throw new AppError(404, "PERIOD_NOT_FOUND", `Period ${periodId} not found`);
-    }
-    period.status =
-      period.status === "Open"
-        ? "Soft-Closed"
-        : period.status === "Soft-Closed"
-        ? "Locked"
-        : "Open";
-    period.closedBy = "Claire Sterling";
-    return period;
+  async togglePeriodLock(periodId: string): Promise<FinancialPeriod> {
+    return financeRepository.togglePeriodLock(periodId);
   },
 };
