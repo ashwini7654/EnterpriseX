@@ -23,12 +23,12 @@ import {
   ChevronLeft,
   ChevronRight,
   Lock,
-  Layers,
   X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useErp } from "@/context/ErpContext";
 import { ErpModule } from "@/lib/rbac";
+import { BrandLogo } from "@/components/ui/BrandLogo";
 
 interface NavItem {
   label: string;
@@ -111,27 +111,28 @@ export function Sidebar({
   const sidebarContent = (
     <div className="flex h-full flex-col bg-slate-950 text-slate-300 border-r border-slate-800/80">
       {/* Brand header */}
-      <div className="flex h-16 items-center justify-between px-4 border-b border-slate-800/80">
+      <div
+        className={cn(
+          "flex h-16 items-center border-b border-slate-800/80",
+          collapsed ? "justify-center gap-1 px-2" : "justify-between px-4"
+        )}
+      >
         <Link
           href="/dashboard"
-          className="flex items-center gap-2.5 overflow-hidden"
+          className="flex shrink-0 items-center gap-2.5"
           onClick={onCloseMobile}
         >
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-600 text-white shadow-sm shadow-indigo-500/30">
-            <Layers className="h-4 w-4" />
-          </div>
-          {!collapsed && (
-            <span className="text-sm font-bold tracking-tight text-white">
-              EnterpriseX
-            </span>
-          )}
+          <BrandLogo size="sm" showText={!collapsed} dark />
         </Link>
 
         <button
           type="button"
           onClick={onToggleCollapse}
           aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-          className="hidden lg:inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-400 hover:bg-slate-800 hover:text-white transition-colors"
+          className={cn(
+            "hidden lg:inline-flex shrink-0 items-center justify-center rounded-md text-slate-400 hover:bg-slate-800 hover:text-white transition-colors",
+            collapsed ? "h-6 w-6" : "h-7 w-7"
+          )}
         >
           {collapsed ? (
             <ChevronRight className="h-4 w-4" />
@@ -253,7 +254,7 @@ export function Sidebar({
       <aside
         className={cn(
           "hidden lg:block shrink-0 transition-all duration-200",
-          collapsed ? "w-[68px]" : "w-64"
+          collapsed ? "w-[74px]" : "w-64"
         )}
       >
         {sidebarContent}

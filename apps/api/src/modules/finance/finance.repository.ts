@@ -204,7 +204,7 @@ class FinanceRepository {
       const jeRes = await tx.query<{ id: string }>(
         `INSERT INTO journal_entries
            (organization_id, period_id, entry_number, idempotency_key, memo, source_module, status, posted_at)
-         VALUES ($1, $2::uuid, $3, $4, $5, $6, $7, CASE WHEN $7 = 'Posted' THEN NOW() ELSE NULL END)
+         VALUES ($1, $2::uuid, $3, $4, $5, $6, $7::varchar, CASE WHEN $7::text = 'Posted' THEN NOW() ELSE NULL END)
          ON CONFLICT (organization_id, idempotency_key) DO UPDATE SET memo = EXCLUDED.memo
          RETURNING id::text`,
         [

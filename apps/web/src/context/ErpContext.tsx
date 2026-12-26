@@ -286,28 +286,42 @@ export function ErpProvider({
   const [aiSimulateError, setAiSimulateError] = useState(false);
   const [globalSearchOpen, setGlobalSearchOpen] = useState(false);
 
-  const [vendors, setVendors] = useState<Vendor[]>(INITIAL_VENDORS);
+  const [vendors, setVendors] = useState<Vendor[]>(
+    initialAuthenticated ? INITIAL_VENDORS : []
+  );
   const [purchaseOrders, setPurchaseOrders] = useState<PurchaseOrder[]>(
-    INITIAL_PURCHASE_ORDERS
+    initialAuthenticated ? INITIAL_PURCHASE_ORDERS : []
   );
   const [goodsReceipts, setGoodsReceipts] = useState<GoodsReceipt[]>(
-    INITIAL_GOODS_RECEIPTS
+    initialAuthenticated ? INITIAL_GOODS_RECEIPTS : []
   );
-  const [warehouses, setWarehouses] = useState<Warehouse[]>(INITIAL_WAREHOUSES);
+  const [warehouses, setWarehouses] = useState<Warehouse[]>(
+    initialAuthenticated ? INITIAL_WAREHOUSES : []
+  );
   const [stockMovements, setStockMovements] = useState<StockMovement[]>(
-    INITIAL_STOCK_MOVEMENTS
+    initialAuthenticated ? INITIAL_STOCK_MOVEMENTS : []
   );
   const [salesOrders, setSalesOrders] = useState<SalesOrder[]>(
-    INITIAL_SALES_ORDERS
+    initialAuthenticated ? INITIAL_SALES_ORDERS : []
   );
-  const [invoices, setInvoices] = useState<SalesInvoice[]>(INITIAL_INVOICES);
-  const [payments, setPayments] = useState<PaymentRecord[]>(INITIAL_PAYMENTS);
+  const [invoices, setInvoices] = useState<SalesInvoice[]>(
+    initialAuthenticated ? INITIAL_INVOICES : []
+  );
+  const [payments, setPayments] = useState<PaymentRecord[]>(
+    initialAuthenticated ? INITIAL_PAYMENTS : []
+  );
   const [journalEntries, setJournalEntries] = useState<JournalEntry[]>(
-    INITIAL_JOURNAL_ENTRIES
+    initialAuthenticated ? INITIAL_JOURNAL_ENTRIES : []
   );
-  const [periods, setPeriods] = useState<FinancialPeriod[]>(INITIAL_PERIODS);
-  const [approvals, setApprovals] = useState<ApprovalItem[]>(INITIAL_APPROVALS);
-  const [auditEvents, setAuditEvents] = useState<AuditEvent[]>(INITIAL_AUDIT_EVENTS);
+  const [periods, setPeriods] = useState<FinancialPeriod[]>(
+    initialAuthenticated ? INITIAL_PERIODS : []
+  );
+  const [approvals, setApprovals] = useState<ApprovalItem[]>(
+    initialAuthenticated ? INITIAL_APPROVALS : []
+  );
+  const [auditEvents, setAuditEvents] = useState<AuditEvent[]>(
+    initialAuthenticated ? INITIAL_AUDIT_EVENTS : []
+  );
 
   // Hydrate domain modules from live Express API when authenticated with a real JWT
   useEffect(() => {

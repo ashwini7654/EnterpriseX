@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { z } from "zod";
 import {
-  Layers,
   Lock,
   Mail,
   User,
@@ -18,6 +17,7 @@ import {
 } from "lucide-react";
 import { useErp } from "@/context/ErpContext";
 import { ApiSignupRole } from "@/lib/rbac";
+import { BrandLogo } from "@/components/ui/BrandLogo";
 
 const signupSchema = z.object({
   fullName: z.string().min(2, "Full name must be at least 2 characters."),
@@ -100,13 +100,10 @@ export default function SignupPage() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-slate-950 px-4 py-12">
       <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-white p-8 shadow-2xl">
-        <div className="flex items-center gap-3 mb-6">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-md shadow-indigo-500/30">
-            <Layers className="h-5 w-5" />
-          </div>
-          <h1 className="text-xl font-bold tracking-tight text-slate-900">
-            EnterpriseX
-          </h1>
+        <div className="mb-6">
+          <Link href="/">
+            <BrandLogo size="lg" />
+          </Link>
         </div>
 
         {apiError && (
