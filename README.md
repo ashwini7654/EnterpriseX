@@ -80,3 +80,11 @@ See [docs/architecture.md](docs/architecture.md) for system architecture, databa
 - [AI Threat Model & Security Controls](docs/security/ai-threat-model.md)
 - [Observability, Backups & Production Readiness](docs/ops/production-readiness.md)
 - [Incident Simulation Playbooks](docs/ops/incidents/INC-01-llm-provider-outage.md)
+
+## Mocks, Stubs & Known Limitations
+
+| Component | Current Implementation | Production Upgrade Path |
+| :--- | :--- | :--- |
+| **LLM & Embeddings (`apps/api`, `apps/finance-service`)** | Deterministic `MockLlmProvider` / `MockRetrieverProvider` by default (`LLM_PROVIDER=mock`), plus `OpenAiCompatibleProvider` when `LLM_API_KEY` is supplied. | Set `LLM_PROVIDER=openai-compatible` and provide server-side `LLM_API_KEY` via secret manager. |
+| **Email & Vendor Webhooks (`apps/api/src/modules/integrations/`)** | `SandboxEmailAdapter` logs deliveries in-memory; `vendorWebhook` verifies real HMAC-SHA256 signatures and idempotency keys. | Swap `SandboxEmailAdapter` with SMTP/SES/SendGrid client. |
+| **Database & Queue Fallback (`apps/api`)** | `userRepository` and `dbManager` connect to PostgreSQL when `DATABASE_URL` is configured and fall back cleanly to in-memory stores for zero-dependency unit tests; `erpJobQueue` supports Redis/BullMQ with in-memory fallback. | Configure `DATABASE_URL` (PostgreSQL 16 + `pgvector`) and `REDIS_URL` in `.env` or Docker Compose. |
