@@ -5,6 +5,11 @@ import { AppShell } from "@/components/shell/AppShell";
 
 export const metadata: Metadata = {
   title: "EnterpriseX",
+  icons: {
+    icon: "/enterprisex-logo.jpg",
+    shortcut: "/enterprisex-logo.jpg",
+    apple: "/enterprisex-logo.jpg",
+  },
 };
 
 export default function RootLayout({

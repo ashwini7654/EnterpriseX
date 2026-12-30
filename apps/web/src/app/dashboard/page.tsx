@@ -21,7 +21,7 @@ import {
   formatCurrency,
   formatDate,
 } from "@/lib/utils";
-import { REVENUE_VS_SPEND_SERIES } from "@/lib/mock-data";
+import { REVENUE_VS_SPEND_SERIES } from "@/lib/erp-data";
 
 const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000/api/v1";

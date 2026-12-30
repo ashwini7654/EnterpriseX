@@ -16,7 +16,7 @@ import {
   UserPlus,
 } from "lucide-react";
 import { useErp } from "@/context/ErpContext";
-import { ORG_CONTEXTS } from "@/lib/mock-data";
+import { ORG_CONTEXTS } from "@/lib/erp-data";
 import { cn } from "@/lib/utils";
 
 export function TopHeader({ onOpenMobileMenu }: { onOpenMobileMenu: () => void }) {

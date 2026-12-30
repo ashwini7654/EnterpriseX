@@ -8,7 +8,7 @@ import { AccessDenied } from "@/components/ui/AccessDenied";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { EmptyState, PaginationBar } from "@/components/ui/DataTableStates";
 import { formatCurrency, formatDate } from "@/lib/utils";
-import { PurchaseOrderLine } from "@/lib/mock-data";
+import { PurchaseOrderLine } from "@/lib/erp-data";
 
 const poSchema = z.object({
   vendorId: z.string().min(1, "Select a vendor."),

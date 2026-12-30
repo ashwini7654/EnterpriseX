@@ -7,7 +7,7 @@ import { useErp } from "@/context/ErpContext";
 import { AccessDenied } from "@/components/ui/AccessDenied";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { formatCurrency, formatDate } from "@/lib/utils";
-import { PaymentRecord, SalesInvoice } from "@/lib/mock-data";
+import { PaymentRecord, SalesInvoice } from "@/lib/erp-data";
 
 const paymentSchema = z.object({
   amount: z.number().positive("Payment amount must be greater than zero."),

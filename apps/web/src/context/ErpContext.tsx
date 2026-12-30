@@ -52,7 +52,7 @@ import {
   INITIAL_APPROVALS,
   AuditEvent,
   INITIAL_AUDIT_EVENTS,
-} from "@/lib/mock-data";
+} from "@/lib/erp-data";
 
 export interface NotificationItem {
   id: string;

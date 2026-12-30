@@ -61,8 +61,6 @@ export function AiCopilotDrawer() {
     setCopilotOpen,
     aiEnabled,
     setAiEnabled,
-    aiSimulateError,
-    setAiSimulateError,
     accessToken,
     role,
     purchaseOrders,
@@ -193,12 +191,7 @@ export function AiCopilotDrawer() {
     if (!promptOverride) setInput("");
 
     if (!aiEnabled) {
-      setErrorMsg("AI Copilot is disabled by feature flag. Core ERP workflows remain active.");
-      return;
-    }
-
-    if (aiSimulateError) {
-      setErrorMsg("AI provider connection timed out (simulated). You can retry or continue using the ERP manually.");
+      setErrorMsg("AI Copilot is currently disabled. Core ERP workflows remain active.");
       return;
     }
 
@@ -313,7 +306,7 @@ export function AiCopilotDrawer() {
         </button>
       </div>
 
-      {/* Feature Flag / Degraded Mode Controls (for testing & graceful degradation) */}
+      {/* Assistant Availability Toggle */}
       <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-4 py-2 text-[11px] text-slate-600">
         <label className="flex items-center gap-1.5 cursor-pointer">
           <input
@@ -327,15 +320,9 @@ export function AiCopilotDrawer() {
           />
           <span>AI Provider Enabled</span>
         </label>
-        <label className="flex items-center gap-1.5 cursor-pointer">
-          <input
-            type="checkbox"
-            checked={aiSimulateError}
-            onChange={(e) => setAiSimulateError(e.target.checked)}
-            className="rounded border-slate-300 text-rose-600 focus:ring-rose-500"
-          />
-          <span>Simulate Offline/Error</span>
-        </label>
+        <span className="text-[10px] font-medium text-slate-400">
+          {aiEnabled ? "Connected" : "Offline"}
+        </span>
       </div>
 
       {/* Offline Banner */}

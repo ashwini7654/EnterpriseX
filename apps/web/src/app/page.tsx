@@ -58,7 +58,7 @@ const MODULES = [
   {
     title: "AI ERP Copilot",
     description:
-      "Tenant- and role-isolated pgvector retrieval with human-in-the-loop approval and offline fallback.",
+      "Context-aware ERP assistant with source citations, approval gates, and resilient fallback.",
     icon: Sparkles,
     accent: "bg-rose-50 text-rose-600",
   },

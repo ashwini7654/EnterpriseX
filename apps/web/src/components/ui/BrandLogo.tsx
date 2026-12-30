@@ -20,11 +20,11 @@ export function BrandLogo({
     <div className={cn("inline-flex items-center gap-2.5", className)}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src="/enterprisex-logo.svg"
+        src="/enterprisex-logo.jpg"
         alt="EnterpriseX Logo"
         width={dim}
         height={dim}
-        className="shrink-0 rounded-lg shadow-sm"
+        className="shrink-0 rounded-lg object-cover shadow-sm"
       />
       {showText && (
         <span

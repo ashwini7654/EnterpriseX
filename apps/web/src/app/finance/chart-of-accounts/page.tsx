@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import { BookOpen } from "lucide-react";
 import { useErp } from "@/context/ErpContext";
 import { AccessDenied } from "@/components/ui/AccessDenied";
-import { CHART_OF_ACCOUNTS } from "@/lib/mock-data";
+import { CHART_OF_ACCOUNTS } from "@/lib/erp-data";
 import { formatCurrency } from "@/lib/utils";
 
 export default function ChartOfAccountsPage() {
